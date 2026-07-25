@@ -19,7 +19,8 @@ export function AccountSetupPage() {
     event.preventDefault();
     if (isSubmitting) return;
 
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const displayName = String(form.get('displayName') ?? '').trim();
     const password = String(form.get('password') ?? '');
     if (displayName.length < 1 || displayName.length > 120) {
@@ -47,7 +48,7 @@ export function AccountSetupPage() {
         .eq('id', data.user.id);
       if (profileError) throw profileError;
 
-      event.currentTarget.reset();
+      formElement.reset();
       await reloadSession();
       navigate('/', { replace: true });
     } catch {

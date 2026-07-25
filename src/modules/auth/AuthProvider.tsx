@@ -33,15 +33,22 @@ export function AuthProvider({ children, client, gateway }: AuthProviderProps) {
     [gateway, supabase],
   );
   const activeUserId = useRef<string | null>(null);
+  const sessionEpoch = useRef(0);
   const [session, setSession] = useState<AppSession>(signedOutSession);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
 
   const reloadSession = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
+    const epoch = ++sessionEpoch.current;
+    const isCurrent = () => sessionEpoch.current === epoch;
+    if (isCurrent()) {
+      setIsLoading(true);
+      setError(null);
+    }
 
     const { data, error: userError } = await supabase.auth.getUser();
+    if (!isCurrent()) return;
+
     const user = data.user;
     if (userError || !user) {
       queryClient.clear();
@@ -57,16 +64,23 @@ export function AuthProvider({ children, client, gateway }: AuthProviderProps) {
     activeUserId.current = user.id;
 
     try {
-      setSession(await loadAppSession(authGateway, user));
+      const appSession = await loadAppSession(authGateway, user);
+      if (isCurrent()) {
+        setSession(appSession);
+      }
     } catch (loadError) {
-      setSession(signedOutSession);
-      setError(
-        loadError instanceof Error
-          ? loadError
-          : new Error('Unable to load the application session.'),
-      );
+      if (isCurrent()) {
+        setSession(signedOutSession);
+        setError(
+          loadError instanceof Error
+            ? loadError
+            : new Error('Unable to load the application session.'),
+        );
+      }
     } finally {
-      setIsLoading(false);
+      if (isCurrent()) {
+        setIsLoading(false);
+      }
     }
   }, [authGateway, queryClient, supabase]);
 
@@ -81,6 +95,7 @@ export function AuthProvider({ children, client, gateway }: AuthProviderProps) {
     });
 
     return () => {
+      sessionEpoch.current += 1;
       window.clearTimeout(loadSessionTimeout);
       subscription.unsubscribe();
     };
@@ -101,12 +116,17 @@ export function AuthProvider({ children, client, gateway }: AuthProviderProps) {
   );
 
   const signOut = useCallback(async () => {
-    try {
-      const { error: signOutError } = await supabase.auth.signOut();
-      if (signOutError) {
-        throw signOutError;
+    const epoch = ++sessionEpoch.current;
+    const { error: signOutError } = await supabase.auth.signOut();
+    if (signOutError) {
+      const safeError = new Error('Unable to sign out. Please try again.');
+      if (sessionEpoch.current === epoch) {
+        setError(safeError);
       }
-    } finally {
+      throw safeError;
+    }
+
+    if (sessionEpoch.current === epoch) {
       activeUserId.current = null;
       queryClient.clear();
       setError(null);

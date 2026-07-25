@@ -3,6 +3,31 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { getSupabaseBrowserClient } from '@/shared/api/supabase';
 import { useAuth } from './useAuth';
 
+const invitationOperations = new Map<string, Promise<void>>();
+
+function acceptInvitation(code: string): Promise<void> {
+  const existingOperation = invitationOperations.get(code);
+  if (existingOperation) return existingOperation;
+
+  const operation = (async () => {
+    const supabase = getSupabaseBrowserClient();
+    const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
+    if (exchangeError) throw exchangeError;
+
+    const { data, error: userError } = await supabase.auth.getUser();
+    if (userError || !data.user) throw userError ?? new Error('No authenticated user.');
+
+    const { error: invitationError } = await supabase.rpc('accept_invitation');
+    if (invitationError) throw invitationError;
+  })();
+  invitationOperations.set(code, operation);
+  void operation.then(
+    () => invitationOperations.delete(code),
+    () => invitationOperations.delete(code),
+  );
+  return operation;
+}
+
 export function AuthCallbackPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -15,24 +40,15 @@ export function AuthCallbackPage() {
     if (!code) return;
 
     let isCurrent = true;
-    async function acceptInvitation() {
-      const supabase = getSupabaseBrowserClient();
-      const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
-      if (exchangeError) throw exchangeError;
-
-      const { data, error: userError } = await supabase.auth.getUser();
-      if (userError || !data.user) throw userError ?? new Error('No authenticated user.');
-
-      const { error: invitationError } = await supabase.rpc('accept_invitation');
-      if (invitationError) throw invitationError;
-
-      await reloadSession();
-      if (isCurrent) navigate('/account/setup', { replace: true });
-    }
-
-    void acceptInvitation().catch(() => {
-      if (isCurrent) setHasRecoveryError(true);
-    });
+    void acceptInvitation(code)
+      .then(async () => {
+        if (!isCurrent) return;
+        await reloadSession();
+        if (isCurrent) navigate('/account/setup', { replace: true });
+      })
+      .catch(() => {
+        if (isCurrent) setHasRecoveryError(true);
+      });
 
     return () => {
       isCurrent = false;

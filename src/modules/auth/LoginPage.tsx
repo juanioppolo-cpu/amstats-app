@@ -10,7 +10,8 @@ export function LoginPage() {
     event.preventDefault();
     if (isSubmitting) return;
 
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const email = String(form.get('email') ?? '');
     const password = String(form.get('password') ?? '');
     setIsSubmitting(true);
@@ -18,7 +19,7 @@ export function LoginPage() {
 
     try {
       await signIn(email, password);
-      event.currentTarget.reset();
+      formElement.reset();
     } catch {
       setHasError(true);
     } finally {
