@@ -559,6 +559,15 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      get_my_active_memberships: {
+        Args: never
+        Returns: {
+          id: string
+          organization_id: string
+          organization_name: string
+          roles: Database["public"]["Enums"]["organization_role"][]
+        }[]
+      }
       set_membership_roles: {
         Args: {
           assigned_roles: Database["public"]["Enums"]["organization_role"][]

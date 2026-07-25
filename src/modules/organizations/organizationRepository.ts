@@ -3,13 +3,12 @@ import type { Database } from '@/shared/api/database.types';
 import {
   RepositoryError,
   type ActiveMembership,
-  type OrganizationRole,
   type OrganizationSummary,
 } from './organization.types';
 
 export interface OrganizationRepository {
   getOrganization(organizationId: string): Promise<OrganizationSummary>;
-  getActiveMemberships(userId: string): Promise<ActiveMembership[]>;
+  getActiveMemberships(): Promise<ActiveMembership[]>;
   updateOrganization(
     organization: Pick<OrganizationSummary, 'id' | 'name' | 'slug'>,
   ): Promise<OrganizationSummary>;
@@ -47,55 +46,19 @@ export function createOrganizationRepository(
       return organizationSummary(data);
     },
 
-    async getActiveMemberships(userId) {
-      const { data: memberships, error: membershipsError } = await client
-        .from('organization_memberships')
-        .select('id, organization_id')
-        .eq('user_id', userId)
-        .eq('status', 'active');
+    async getActiveMemberships() {
+      const { data, error } = await client.rpc('get_my_active_memberships');
 
-      if (membershipsError) {
-        throw new RepositoryError('get active memberships', membershipsError);
+      if (error) {
+        throw new RepositoryError('get active memberships', error);
       }
 
-      const activeMemberships = await Promise.all(
-        memberships.map(async (membership) => {
-          const [organizationResult, rolesResult] = await Promise.all([
-            client
-              .from('organizations')
-              .select('name')
-              .eq('id', membership.organization_id)
-              .single(),
-            client
-              .from('membership_roles')
-              .select('role')
-              .eq('organization_id', membership.organization_id)
-              .eq('membership_id', membership.id),
-          ]);
-
-          if (organizationResult.error) {
-            throw new RepositoryError(
-              'get membership organization',
-              organizationResult.error,
-            );
-          }
-
-          if (rolesResult.error) {
-            throw new RepositoryError('get membership roles', rolesResult.error);
-          }
-
-          return {
-            id: membership.id,
-            organizationId: membership.organization_id,
-            organizationName: organizationResult.data.name,
-            roles: rolesResult.data.map(({ role }) => role as OrganizationRole),
-          };
-        }),
-      );
-
-      return activeMemberships.sort((left, right) =>
-        left.organizationName.localeCompare(right.organizationName),
-      );
+      return data.map((membership) => ({
+        id: membership.id,
+        organizationId: membership.organization_id,
+        organizationName: membership.organization_name,
+        roles: membership.roles,
+      }));
     },
 
     async updateOrganization(organization) {
