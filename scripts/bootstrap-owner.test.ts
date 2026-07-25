@@ -23,6 +23,16 @@ describe('buildBootstrapPlan', () => {
       roles: ['owner'],
     });
   });
+
+  it('accepts an organization name at the 160-character schema limit', () => {
+    expect(
+      buildBootstrapPlan({
+        email: 'owner@example.com',
+        organizationName: 'x'.repeat(160),
+        organizationSlug: 'club-uno',
+      }).organizationName,
+    ).toHaveLength(160);
+  });
 });
 
 describe('readBootstrapEnvironment', () => {
@@ -333,10 +343,10 @@ describe('bootstrapOwner', () => {
     [
       {
         email: 'owner@example.com',
-        organizationName: 'x'.repeat(121),
+        organizationName: 'x'.repeat(161),
         organizationSlug: 'club-uno',
       },
-      'Organization name must contain between 1 and 120 characters.',
+      'Organization name must contain between 1 and 160 characters.',
     ],
     [
       {

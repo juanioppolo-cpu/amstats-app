@@ -92,10 +92,10 @@ export function buildBootstrapPlan(input: BootstrapPlanInput): BootstrapPlan {
 
   if (
     plan.organizationName.length < 1 ||
-    plan.organizationName.length > 120
+    plan.organizationName.length > 160
   ) {
     throw new Error(
-      'Organization name must contain between 1 and 120 characters.',
+      'Organization name must contain between 1 and 160 characters.',
     );
   }
 
