@@ -401,6 +401,7 @@ as $$
 declare
   actor_user_id uuid := (select auth.uid());
   organization_status public.organization_status;
+  target_user_id uuid;
   target_membership_status public.membership_status;
   target_had_owner boolean;
   active_owner_count bigint;
@@ -447,6 +448,7 @@ begin
   end if;
 
   select
+    membership.user_id,
     membership.status,
     exists (
       select 1
@@ -455,7 +457,7 @@ begin
         and assigned.membership_id = membership.id
         and assigned.role = 'owner'
     )
-  into target_membership_status, target_had_owner
+  into target_user_id, target_membership_status, target_had_owner
   from public.organization_memberships membership
   where membership.organization_id = target_organization_id
     and membership.id = target_membership_id
@@ -486,6 +488,12 @@ begin
         errcode = 'P0001',
         message = 'cannot remove the last active owner';
     end if;
+  end if;
+
+  if target_user_id = actor_user_id then
+    raise exception using
+      errcode = 'P0001',
+      message = 'cannot change your own roles';
   end if;
 
   delete from public.membership_roles

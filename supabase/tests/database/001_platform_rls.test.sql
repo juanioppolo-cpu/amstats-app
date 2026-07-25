@@ -1,5 +1,5 @@
 begin;
-select plan(20);
+select plan(23);
 
 create function pg_temp.audit_event_count(
   target_action text,
@@ -677,6 +677,78 @@ select lives_ok(
     $body$
   $test$,
   'accepted user is idempotent and can accept a later invitation'
+);
+reset role;
+select set_config('request.jwt.claim.sub', '', true);
+
+select set_config(
+  'request.jwt.claim.sub',
+  '20000000-0000-4000-8000-000000000001',
+  true
+);
+set local role authenticated;
+select throws_ok(
+  $$
+    select public.set_membership_roles(
+      '10000000-0000-4000-8000-000000000001',
+      '50000000-0000-4000-8000-000000000001',
+      array['owner', 'coach']::public.organization_role[]
+    )
+  $$,
+  'P0001',
+  'cannot change your own roles',
+  'owner cannot change their own role set through the RPC'
+);
+reset role;
+select set_config('request.jwt.claim.sub', '', true);
+
+delete from public.membership_roles
+where organization_id = '10000000-0000-4000-8000-000000000001'
+  and membership_id = '50000000-0000-4000-8000-000000000001'
+  and role <> 'owner';
+
+delete from public.audit_log
+where organization_id = '10000000-0000-4000-8000-000000000001'
+  and action = 'member.roles_set'
+  and target_id = '50000000-0000-4000-8000-000000000001';
+
+select set_config(
+  'request.jwt.claim.sub',
+  '20000000-0000-4000-8000-000000000001',
+  true
+);
+set local role authenticated;
+select throws_ok(
+  $$
+    select public.set_membership_roles(
+      '10000000-0000-4000-8000-000000000001',
+      '50000000-0000-4000-8000-000000000001',
+      array['coach']::public.organization_role[]
+    )
+  $$,
+  'P0001',
+  'cannot remove the last active owner',
+  'owner cannot remove the last active owner role'
+);
+reset role;
+select set_config('request.jwt.claim.sub', '', true);
+
+select set_config(
+  'request.jwt.claim.sub',
+  '20000000-0000-4000-8000-000000000001',
+  true
+);
+set local role authenticated;
+select throws_ok(
+  $$
+    update public.organization_memberships
+    set status = 'left'
+    where organization_id = '10000000-0000-4000-8000-000000000001'
+      and id = '50000000-0000-4000-8000-000000000001'
+  $$,
+  '42501',
+  null,
+  'member cannot update their own membership status directly'
 );
 reset role;
 select set_config('request.jwt.claim.sub', '', true);
