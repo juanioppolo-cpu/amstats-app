@@ -19,6 +19,7 @@
     "test:coverage": "vitest run --coverage",
     "test:db": "supabase test db",
     "test:e2e": "playwright test",
+    "bootstrap:owner": "tsx scripts/bootstrap-owner.ts",
     "verify": "npm run typecheck && npm run test && npm run build"
   },
   "dependencies": {

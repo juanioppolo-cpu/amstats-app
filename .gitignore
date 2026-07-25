@@ -13,6 +13,14 @@ dist-ssr
 *.local
 .worktrees/
 
+# Local environment and bootstrap output
+.env
+.env.local
+.env.*.local
+!.env.example
+bootstrap-output*.json
+bootstrap-owner-output*.json
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
