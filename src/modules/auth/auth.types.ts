@@ -1,5 +1,7 @@
 import type { OrganizationRole } from '@/modules/organizations/organization.types';
 
+export type { OrganizationRole } from '@/modules/organizations/organization.types';
+
 export type AppSession =
   | { status: 'signed-out' }
   | {
