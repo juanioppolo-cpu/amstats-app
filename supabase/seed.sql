@@ -48,7 +48,9 @@ values
   ('20000000-0000-4000-8000-000000000006', 'Player Local'),
   ('20000000-0000-4000-8000-000000000007', 'Unaffiliated Local'),
   ('20000000-0000-4000-8000-000000000008', 'Suspended Local'),
-  ('20000000-0000-4000-8000-000000000009', 'Second Owner Local');
+  ('20000000-0000-4000-8000-000000000009', 'Second Owner Local')
+on conflict (id)
+do update set display_name = excluded.display_name;
 
 insert into public.organizations (id, name, slug)
 values
