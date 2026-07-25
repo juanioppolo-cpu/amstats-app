@@ -13,6 +13,20 @@ create type public.organization_role as enum (
 );
 create type public.sport_type as enum ('rugby', 'hockey');
 
+create function app_private.organization_roles_are_unique(
+  roles public.organization_role[]
+)
+returns boolean
+language sql
+immutable
+strict
+security invoker
+set search_path = ''
+as $$
+  select pg_catalog.count(*) = pg_catalog.count(distinct role_value)
+  from pg_catalog.unnest(roles) as role_values(role_value);
+$$;
+
 create table public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   display_name text not null check (length(trim(display_name)) between 1 and 120),
@@ -56,22 +70,27 @@ create table public.organization_invitations (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid not null references public.organizations(id) on delete cascade,
   email_normalized text not null check (email_normalized = lower(email_normalized)),
-  roles public.organization_role[] not null check (cardinality(roles) > 0),
+  roles public.organization_role[] not null
+    constraint organization_invitations_roles_valid
+    check (
+      cardinality(roles) > 0
+      and app_private.organization_roles_are_unique(roles)
+    ),
   status text not null check (status in ('pending', 'accepted', 'revoked', 'expired')),
   provider_invitation_id text,
-  invited_by uuid not null references auth.users(id),
+  invited_by uuid not null,
   expires_at timestamptz not null,
   accepted_at timestamptz,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  foreign key (organization_id, invited_by)
+    references public.organization_memberships(organization_id, user_id)
 );
 
 create unique index organization_invitations_one_pending
   on public.organization_invitations (organization_id, email_normalized)
   where status = 'pending';
-create index organization_invitations_organization_id_idx
-  on public.organization_invitations (organization_id);
-create index organization_invitations_invited_by_idx
-  on public.organization_invitations (invited_by);
+create index organization_invitations_org_invited_by_idx
+  on public.organization_invitations (organization_id, invited_by);
 
 create table public.teams (
   id uuid primary key default gen_random_uuid(),
@@ -146,16 +165,20 @@ create table public.team_staff (
 create table public.audit_log (
   id bigint generated always as identity primary key,
   organization_id uuid not null references public.organizations(id),
-  actor_user_id uuid references auth.users(id),
+  actor_user_id uuid,
   action text not null,
   target_type text not null,
   target_id text,
   metadata jsonb not null default '{}'::jsonb,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  foreign key (organization_id, actor_user_id)
+    references public.organization_memberships(organization_id, user_id)
 );
 
 create index organization_memberships_user_status_idx
   on public.organization_memberships (user_id, status);
+create index membership_roles_org_membership_idx
+  on public.membership_roles (organization_id, membership_id);
 create index membership_roles_org_role_idx
   on public.membership_roles (organization_id, role);
 create index players_org_active_idx
@@ -168,8 +191,8 @@ create index team_staff_org_membership_idx
   on public.team_staff (organization_id, membership_id);
 create index audit_log_org_created_idx
   on public.audit_log (organization_id, created_at desc);
-create index audit_log_actor_user_id_idx
-  on public.audit_log (actor_user_id)
+create index audit_log_org_actor_user_idx
+  on public.audit_log (organization_id, actor_user_id)
   where actor_user_id is not null;
 
 create function app_private.set_updated_at()
