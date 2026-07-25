@@ -25,7 +25,8 @@ begin
     membership.organization_id,
     organization.name,
     coalesce(
-      pg_catalog.array_agg(assigned.role order by assigned.role),
+      pg_catalog.array_agg(assigned.role order by assigned.role)
+        filter (where assigned.role is not null),
       '{}'::public.organization_role[]
     )
   from public.organization_memberships membership
