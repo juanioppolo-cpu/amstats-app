@@ -122,6 +122,7 @@ export function AuthProvider({ children, client, gateway }: AuthProviderProps) {
       const safeError = new Error('Unable to sign out. Please try again.');
       if (sessionEpoch.current === epoch) {
         setError(safeError);
+        setIsLoading(false);
       }
       throw safeError;
     }

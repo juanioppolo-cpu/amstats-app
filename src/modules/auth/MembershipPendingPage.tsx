@@ -4,7 +4,15 @@ import { useAuth } from './useAuth';
 
 export function MembershipPendingPage() {
   const navigate = useNavigate();
-  const { isLoading, session, signOut } = useAuth();
+  const { error, isLoading, session, signOut } = useAuth();
+
+  async function handleSignOut() {
+    try {
+      await signOut();
+    } catch {
+      // AuthProvider exposes a safe message through the shared context.
+    }
+  }
 
   useEffect(() => {
     if (!isLoading && session.status === 'signed-out') {
@@ -25,7 +33,8 @@ export function MembershipPendingPage() {
     <main>
       <h1>Membership pending</h1>
       <p>Your account ({session.email}) is waiting for an active organization membership.</p>
-      <button type="button" onClick={() => void signOut()}>Sign out</button>
+      {error && <p role="alert">{error.message}</p>}
+      <button type="button" onClick={() => void handleSignOut()}>Sign out</button>
     </main>
   );
 }

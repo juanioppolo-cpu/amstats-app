@@ -151,11 +151,15 @@ describe('AuthProvider', () => {
     view.unmount();
   });
 
-  it('preserves the session and cached data when Supabase refuses sign-out', async () => {
+  it('settles a stale loading reload while preserving session and cache after sign-out fails', async () => {
     vi.useFakeTimers();
     const signOutError = new Error('network unavailable');
+    const delayedUser = deferred<{ data: { user: User | null }; error: Error | null }>();
     const client = createClient({
-      getUser: async () => ({ data: { user: user('user-a') }, error: null }),
+      getUser: vi
+        .fn()
+        .mockResolvedValueOnce({ data: { user: user('user-a') }, error: null })
+        .mockReturnValueOnce(delayedUser.promise),
       signOut: async () => ({ error: signOutError }),
     });
     const gateway = createGateway(async () => [
@@ -180,13 +184,24 @@ describe('AuthProvider', () => {
     await act(async () => {
       await auth.reloadSession();
     });
+    let reload!: Promise<void>;
+    await act(async () => {
+      reload = auth.reloadSession();
+      await Promise.resolve();
+    });
+    expect(auth.isLoading).toBe(true);
     await act(async () => {
       await expect(auth.signOut()).rejects.toThrow('Unable to sign out. Please try again.');
     });
 
     expect(auth.session).toMatchObject({ status: 'active', userId: 'user-a' });
     expect(auth.error?.message).toBe('Unable to sign out. Please try again.');
+    expect(auth.isLoading).toBe(false);
     expect(queryClient.getQueryData(['private-data'])).toBe('retained');
+    await act(async () => {
+      delayedUser.resolve({ data: { user: user('user-a') }, error: null });
+      await reload;
+    });
     view.unmount();
   });
 });

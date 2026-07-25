@@ -32,7 +32,7 @@ export function AuthCallbackPage() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { reloadSession } = useAuth();
-  const [hasRecoveryError, setHasRecoveryError] = useState(false);
+  const [failedCode, setFailedCode] = useState<string | null>(null);
   const invitationCode = searchParams.get('code');
 
   useEffect(() => {
@@ -47,7 +47,7 @@ export function AuthCallbackPage() {
         if (isCurrent) navigate('/account/setup', { replace: true });
       })
       .catch(() => {
-        if (isCurrent) setHasRecoveryError(true);
+        if (isCurrent) setFailedCode(code);
       });
 
     return () => {
@@ -55,7 +55,7 @@ export function AuthCallbackPage() {
     };
   }, [invitationCode, navigate, reloadSession]);
 
-  if (!invitationCode || hasRecoveryError) {
+  if (!invitationCode || failedCode === invitationCode) {
     return (
       <main>
         <p>This invitation link cannot be used. Please sign in to continue.</p>
