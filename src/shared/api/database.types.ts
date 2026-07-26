@@ -1,4 +1,4 @@
-﻿export type Json =
+export type Json =
   | string
   | number
   | boolean
@@ -118,11 +118,51 @@ export type Database = {
           },
         ]
       }
+      organization_invitation_teams: {
+        Row: {
+          created_at: string
+          invitation_id: string
+          organization_id: string
+          team_id: string
+        }
+        Insert: {
+          created_at?: string
+          invitation_id: string
+          organization_id: string
+          team_id: string
+        }
+        Update: {
+          created_at?: string
+          invitation_id?: string
+          organization_id?: string
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organization_invitation_teams_organization_id_invitation_i_fkey"
+            columns: ["organization_id", "invitation_id"]
+            isOneToOne: false
+            referencedRelation: "organization_invitations"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "organization_invitation_teams_organization_id_team_id_fkey"
+            columns: ["organization_id", "team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["organization_id", "id"]
+          },
+        ]
+      }
       organization_invitations: {
         Row: {
           accepted_at: string | null
           accepted_user_id: string | null
+          claim_created: boolean
+          claim_token: string | null
+          claimed_at: string | null
           created_at: string
+          delivery_state: string | null
           email_normalized: string
           expires_at: string
           id: string
@@ -135,7 +175,11 @@ export type Database = {
         Insert: {
           accepted_at?: string | null
           accepted_user_id?: string | null
+          claim_created?: boolean
+          claim_token?: string | null
+          claimed_at?: string | null
           created_at?: string
+          delivery_state?: string | null
           email_normalized: string
           expires_at: string
           id?: string
@@ -148,7 +192,11 @@ export type Database = {
         Update: {
           accepted_at?: string | null
           accepted_user_id?: string | null
+          claim_created?: boolean
+          claim_token?: string | null
+          claimed_at?: string | null
           created_at?: string
+          delivery_state?: string | null
           email_normalized?: string
           expires_at?: string
           id?: string
@@ -508,6 +556,29 @@ export type Database = {
         }
         Returns: undefined
       }
+      begin_invitation_sending: {
+        Args: { target_claim_token: string; target_invitation_id: string }
+        Returns: undefined
+      }
+      claim_invitation_delivery: {
+        Args: {
+          requested_by_user_id: string
+          requested_expires_at: string
+          requested_roles: Database["public"]["Enums"]["organization_role"][]
+          requested_team_ids: string[]
+          target_email_normalized: string
+          target_organization_id: string
+        }
+        Returns: {
+          created_by_claim: boolean
+          delivery_claim_token: string
+          delivery_phase: string
+          invitation_id: string
+          invitation_status: string
+          outcome: string
+          provider_id: string
+        }[]
+      }
       create_player: {
         Args: {
           player_date_of_birth: string
@@ -558,6 +629,18 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      fail_invitation_delivery: {
+        Args: { target_claim_token: string; target_invitation_id: string }
+        Returns: boolean
+      }
+      finalize_invitation_delivery: {
+        Args: {
+          target_claim_token: string
+          target_invitation_id: string
+          target_provider_id: string
+        }
+        Returns: undefined
       }
       get_my_active_memberships: {
         Args: never
@@ -780,4 +863,3 @@ export const Constants = {
     },
   },
 } as const
-

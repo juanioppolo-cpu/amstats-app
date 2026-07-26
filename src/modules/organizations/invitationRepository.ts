@@ -58,6 +58,45 @@ export interface InvitationRepository {
   ): Promise<void>;
 }
 
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const supportedRoles = new Set<OrganizationRole>([
+  'owner',
+  'coach',
+  'medical',
+  'nutritionist',
+  'analyst',
+  'player',
+]);
+
+function validUuid(value: string): boolean {
+  return UUID_PATTERN.test(value);
+}
+
+function validRoles(
+  roles: readonly OrganizationRole[],
+): roles is readonly OrganizationRole[] {
+  return (
+    roles.length > 0 &&
+    roles.every((role) => supportedRoles.has(role)) &&
+    new Set(roles).size === roles.length
+  );
+}
+
+function validateInvitationInput(input: InvitationInput): void {
+  const teamIds = input.teamIds ?? [];
+  if (
+    !validUuid(input.organizationId) ||
+    !EMAIL_PATTERN.test(input.email.trim()) ||
+    !validRoles(input.roles) ||
+    teamIds.some((teamId) => !validUuid(teamId)) ||
+    new Set(teamIds).size !== teamIds.length
+  ) {
+    throw new InvitationRepositoryError('validation');
+  }
+}
+
 function statusFromFunctionFailure(
   error: unknown,
   response?: Response,
@@ -123,8 +162,20 @@ function isAdminMember(value: unknown): value is AdminMember {
     ['invited', 'active', 'suspended', 'left'].includes(
       member.status as string,
     ) &&
-    Array.isArray(member.roles)
+    Array.isArray(member.roles) &&
+    validRoles(member.roles as OrganizationRole[])
   );
+}
+
+function adminMemberDto(member: AdminMember): AdminMember {
+  return {
+    membershipId: member.membershipId,
+    userId: member.userId,
+    displayName: member.displayName,
+    email: member.email,
+    status: member.status,
+    roles: [...member.roles],
+  };
 }
 
 export function createInvitationRepository(
@@ -132,6 +183,7 @@ export function createInvitationRepository(
 ): InvitationRepository {
   return {
     async inviteMember(input) {
+      validateInvitationInput(input);
       const { data, error, response } = await client.functions.invoke(
         'invite-member',
         { body: input },
@@ -149,6 +201,9 @@ export function createInvitationRepository(
     },
 
     async listAdminMembers(organizationId) {
+      if (!validUuid(organizationId)) {
+        throw new InvitationRepositoryError('validation');
+      }
       const { data, error, response } = await client.functions.invoke(
         'list-members-admin',
         { body: { organizationId } },
@@ -162,10 +217,17 @@ export function createInvitationRepository(
         throw new InvitationRepositoryError('unexpected');
       }
 
-      return data;
+      return data.map(adminMemberDto);
     },
 
     async setMembershipRoles(organizationId, membershipId, roles) {
+      if (
+        !validUuid(organizationId) ||
+        !validUuid(membershipId) ||
+        !validRoles(roles)
+      ) {
+        throw new InvitationRepositoryError('validation');
+      }
       const { error } = await client.rpc('set_membership_roles', {
         target_organization_id: organizationId,
         target_membership_id: membershipId,

@@ -39,6 +39,35 @@ describe('createInvitationRepository', () => {
     expect(invoke).toHaveBeenCalledWith('invite-member', { body: input });
   });
 
+  it('rejects invalid runtime input before invoking the function', async () => {
+    const invoke = vi.fn();
+    const repository = createInvitationRepository(clientWith(invoke));
+
+    await expect(
+      repository.inviteMember({
+        organizationId: 'not-a-uuid',
+        email: 'member@example.com',
+        roles: ['coach'],
+      }),
+    ).rejects.toEqual(
+      expect.objectContaining<Partial<InvitationRepositoryError>>({
+        code: 'validation',
+      }),
+    );
+    await expect(
+      repository.inviteMember({
+        organizationId,
+        email: 'member@example.com',
+        roles: ['coach', 'coach'],
+      }),
+    ).rejects.toEqual(
+      expect.objectContaining<Partial<InvitationRepositoryError>>({
+        code: 'validation',
+      }),
+    );
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
   it.each([
     [401, 'unauthenticated', 'Please sign in and try again.'],
     [403, 'forbidden', 'You do not have permission to manage members.'],
@@ -97,6 +126,35 @@ describe('createInvitationRepository', () => {
     expect(invoke).toHaveBeenCalledWith('list-members-admin', {
       body: { organizationId },
     });
+  });
+
+  it('constructs an exact member DTO without forwarding extra fields', async () => {
+    const invoke = vi.fn().mockResolvedValue({
+      data: [
+        {
+          membershipId,
+          userId: '20000000-0000-4000-8000-000000000002',
+          displayName: 'Coach Local',
+          email: 'coach@example.test',
+          status: 'active',
+          roles: ['coach'],
+          serviceRole: 'must-not-escape',
+        },
+      ],
+      error: null,
+    });
+    const repository = createInvitationRepository(clientWith(invoke));
+
+    await expect(repository.listAdminMembers(organizationId)).resolves.toEqual([
+      {
+        membershipId,
+        userId: '20000000-0000-4000-8000-000000000002',
+        displayName: 'Coach Local',
+        email: 'coach@example.test',
+        status: 'active',
+        roles: ['coach'],
+      },
+    ]);
   });
 
   it('sets membership roles only through the audited RPC', async () => {

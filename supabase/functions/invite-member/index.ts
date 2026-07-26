@@ -10,22 +10,29 @@ import {
   assertOwnerMembership,
   assertTeamsBelongToOrganization,
   normalizeInvitationInput,
-  type NormalizedInvitationInput,
   type OrganizationRole,
 } from '../_shared/authz.ts';
+import {
+  DefinitiveProviderError,
+  InvitationInProgressError,
+  InvitationWorkflowConflictError,
+  runInvitationWorkflow,
+  type ClaimResult,
+} from '../_shared/invitationWorkflow.ts';
+import {
+  AdminUserResolutionError,
+  findAuthUserByEmail,
+} from '../_shared/adminUsers.ts';
 import {
   corsHeadersForRequest,
   handleCorsPreflight,
   parseAllowedOrigins,
 } from '../_shared/cors.ts';
 
-type InvitationRow =
-  Database['public']['Tables']['organization_invitations']['Row'];
-
 class AuthenticationError extends Error {}
-class InvitationConflictError extends Error {}
-class InvitationProviderError extends Error {}
 class ConfigurationError extends Error {}
+
+const INVITATION_TTL_SECONDS = 3600;
 
 interface ErrorPayload {
   error: {
@@ -209,61 +216,6 @@ async function teamOrganizationIds(
   return data.map((row) => row.organization_id);
 }
 
-function rolesAreEquivalent(
-  actual: readonly OrganizationRole[],
-  expected: readonly OrganizationRole[],
-): boolean {
-  return (
-    actual.length === expected.length &&
-    [...actual].sort().every((role, index) => role === [...expected].sort()[index])
-  );
-}
-
-async function findExistingInvitations(
-  client: SupabaseClient<Database>,
-  input: NormalizedInvitationInput,
-): Promise<
-  Pick<
-    InvitationRow,
-    'id' | 'roles' | 'status' | 'provider_invitation_id' | 'expires_at'
-  >[]
-> {
-  const { data, error } = await client
-    .from('organization_invitations')
-    .select('id, roles, status, provider_invitation_id, expires_at')
-    .eq('organization_id', input.organizationId)
-    .eq('email_normalized', input.email)
-    .in('status', ['pending', 'accepted']);
-
-  if (error) {
-    throw error;
-  }
-  return data;
-}
-
-async function revokeInvitation(
-  client: SupabaseClient<Database>,
-  invitationId: string,
-): Promise<void> {
-  await client
-    .from('organization_invitations')
-    .update({ status: 'revoked' })
-    .eq('id', invitationId);
-}
-
-async function expireInvitation(
-  client: SupabaseClient<Database>,
-  invitationId: string,
-): Promise<void> {
-  const { error } = await client
-    .from('organization_invitations')
-    .update({ status: 'expired' })
-    .eq('id', invitationId);
-  if (error) {
-    throw new Error('invitation_expiry_failed');
-  }
-}
-
 async function invite(
   request: Request,
   allowedOrigins: readonly string[],
@@ -306,113 +258,133 @@ async function invite(
   // This privileged client is constructed only after current-row authorization.
   const admin = serviceClient();
   const redirectTo = invitationRedirectUrl();
-  const existing = await findExistingInvitations(admin, input);
-  const accepted = existing.find((row) => row.status === 'accepted');
-  if (accepted) {
-    if (!rolesAreEquivalent(accepted.roles, input.roles)) {
-      throw new InvitationConflictError();
-    }
-    return jsonResponse(
-      request,
-      allowedOrigins,
-      { invitationId: accepted.id, status: 'accepted' },
-      200,
-    );
-  }
-
-  let pending = existing.find((row) => row.status === 'pending');
-  if (pending && new Date(pending.expires_at).getTime() <= Date.now()) {
-    await expireInvitation(admin, pending.id);
-    pending = undefined;
-  }
-
-  if (pending && !rolesAreEquivalent(pending.roles, input.roles)) {
-    throw new InvitationConflictError();
-  }
-  if (pending?.provider_invitation_id) {
-    return jsonResponse(
-      request,
-      allowedOrigins,
-      { invitationId: pending.id, status: 'pending' },
-      200,
-    );
-  }
-
-  let createdForProvider = pending;
-  if (!createdForProvider) {
-    const expiresAt = new Date(
-      Date.now() + 7 * 24 * 60 * 60 * 1000,
-    ).toISOString();
-    const { data, error } = await admin
-      .from('organization_invitations')
-      .insert({
-        organization_id: input.organizationId,
-        email_normalized: input.email,
-        roles: input.roles,
-        status: 'pending',
-        invited_by: user.id,
-        expires_at: expiresAt,
-      })
-      .select('id, roles, status, provider_invitation_id, expires_at')
-      .single();
-
-    if (error?.code === '23505') {
-      const raced = (await findExistingInvitations(admin, input)).find(
-        (row) => row.status === 'pending',
-      );
-      if (raced && rolesAreEquivalent(raced.roles, input.roles)) {
-        return jsonResponse(
-          request,
-          allowedOrigins,
-          { invitationId: raced.id, status: 'pending' },
-          200,
+  const result = await runInvitationWorkflow(
+    {
+      async claim(workflowInput) {
+        const { data, error } = await admin.rpc(
+          'claim_invitation_delivery',
+          {
+            target_organization_id: workflowInput.organizationId,
+            target_email_normalized: workflowInput.email,
+            requested_roles: workflowInput.roles,
+            requested_team_ids: workflowInput.teamIds,
+            requested_by_user_id: workflowInput.invitedBy,
+            requested_expires_at: workflowInput.expiresAt,
+          },
         );
-      }
-      throw new InvitationConflictError();
-    }
-    if (error || !data) {
-      throw new Error('invitation_write_failed');
-    }
-    createdForProvider = data;
-  }
-
-  const {
-    data: providerData,
-    error: providerError,
-  } = await admin.auth.admin.inviteUserByEmail(input.email, { redirectTo });
-
-  if (providerError || !providerData.user) {
-    await revokeInvitation(admin, createdForProvider.id);
-    throw new InvitationProviderError();
-  }
-
-  const { error: providerUpdateError } = await admin
-    .from('organization_invitations')
-    .update({ provider_invitation_id: providerData.user.id })
-    .eq('id', createdForProvider.id);
-  if (providerUpdateError) {
-    throw new Error('invitation_update_failed');
-  }
-
-  const { error: auditError } = await admin.from('audit_log').insert({
-    organization_id: input.organizationId,
-    actor_user_id: user.id,
-    action: 'member.invited',
-    target_type: 'invitation',
-    target_id: createdForProvider.id,
-    metadata: {
-      roles: input.roles,
-      teamIds: input.teamIds,
+        const row = data?.[0];
+        if (error || !row) {
+          throw new Error('invitation_claim_failed');
+        }
+        if (
+          row.outcome === 'claimed' &&
+          row.delivery_claim_token &&
+          (row.delivery_phase === 'checking' ||
+            row.delivery_phase === 'sending')
+        ) {
+          return {
+            outcome: 'claimed',
+            invitationId: row.invitation_id,
+            claimToken: row.delivery_claim_token,
+            phase: row.delivery_phase,
+            createdByClaim: row.created_by_claim,
+          } satisfies ClaimResult;
+        }
+        if (
+          row.outcome === 'in_progress' ||
+          row.outcome === 'sent' ||
+          row.outcome === 'accepted' ||
+          row.outcome === 'conflict'
+        ) {
+          return {
+            outcome: row.outcome,
+            invitationId: row.invitation_id,
+            status:
+              row.invitation_status === 'accepted' ? 'accepted' : 'pending',
+          } satisfies ClaimResult;
+        }
+        throw new Error('invalid_invitation_claim');
+      },
+      findAuthUserByEmail: (email) =>
+        findAuthUserByEmail(
+          {
+            async listUsers(page, perPage) {
+              const { data, error } = await admin.auth.admin.listUsers({
+                page,
+                perPage,
+              });
+              if (error) {
+                throw error;
+              }
+              return data.users.map((authUser) => ({
+                id: authUser.id,
+                email: authUser.email,
+              }));
+            },
+          },
+          email,
+        ),
+      async beginSending(invitationId, claimToken) {
+        const { error } = await admin.rpc('begin_invitation_sending', {
+          target_invitation_id: invitationId,
+          target_claim_token: claimToken,
+        });
+        if (error) {
+          throw new Error('invitation_phase_failed');
+        }
+      },
+      async sendProviderInvitation(email) {
+        const { data, error } =
+          await admin.auth.admin.inviteUserByEmail(email, { redirectTo });
+        if (error || !data.user) {
+          if (
+            error &&
+            (error.status === 400 ||
+              error.status === 422 ||
+              /exist|registered|duplicate/i.test(error.code ?? ''))
+          ) {
+            throw new DefinitiveProviderError();
+          }
+          throw new Error('invitation_provider_unavailable');
+        }
+        return { userId: data.user.id };
+      },
+      async finalize(invitationId, claimToken, providerUserId) {
+        const { error } = await admin.rpc(
+          'finalize_invitation_delivery',
+          {
+            target_invitation_id: invitationId,
+            target_claim_token: claimToken,
+            target_provider_id: providerUserId,
+          },
+        );
+        if (error) {
+          throw new Error('invitation_finalize_failed');
+        }
+      },
+      async fail(invitationId, claimToken) {
+        const { error } = await admin.rpc('fail_invitation_delivery', {
+          target_invitation_id: invitationId,
+          target_claim_token: claimToken,
+        });
+        if (error) {
+          throw new Error('invitation_failure_record_failed');
+        }
+      },
     },
-  });
-  if (auditError) {
-    throw new Error('audit_write_failed');
-  }
+    {
+      ...input,
+      invitedBy: user.id,
+      expiresAt: new Date(
+        Date.now() + INVITATION_TTL_SECONDS * 1000,
+      ).toISOString(),
+    },
+  );
 
   return jsonResponse(
     request,
     allowedOrigins,
-    { invitationId: createdForProvider.id, status: 'pending' },
+    result,
     200,
   );
 }
@@ -475,22 +447,36 @@ export async function handler(request: Request): Promise<Response> {
         'Check the invitation details and try again.',
       );
     }
-    if (error instanceof InvitationConflictError) {
+    if (
+      error instanceof InvitationWorkflowConflictError ||
+      error instanceof InvitationInProgressError
+    ) {
       return errorResponse(
         request,
         allowedOrigins,
         409,
         'conflict',
-        'A conflicting invitation already exists.',
+        error instanceof InvitationInProgressError
+          ? 'Invitation delivery is already in progress.'
+          : 'A conflicting invitation already exists.',
       );
     }
-    if (error instanceof InvitationProviderError) {
+    if (error instanceof DefinitiveProviderError) {
       return errorResponse(
         request,
         allowedOrigins,
         403,
         'forbidden',
         'The invitation cannot be created.',
+      );
+    }
+    if (error instanceof AdminUserResolutionError) {
+      return errorResponse(
+        request,
+        allowedOrigins,
+        500,
+        'unexpected',
+        'Member management is temporarily unavailable.',
       );
     }
 

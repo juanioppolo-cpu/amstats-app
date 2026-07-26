@@ -132,8 +132,10 @@ as $$
     email_normalized,
     roles,
     status,
+    provider_invitation_id,
     invited_by,
-    expires_at
+    expires_at,
+    delivery_state
   )
   values (
     '60000000-0000-4000-8000-000000000002',
@@ -141,8 +143,10 @@ as $$
     'invited-coach@example.test',
     array['coach']::public.organization_role[],
     'pending',
+    'provider-follow-up',
     '20000000-0000-4000-8000-000000000009',
-    pg_catalog.now() + interval '1 day'
+    pg_catalog.now() + interval '1 hour',
+    'sent'
   );
 $$;
 
@@ -552,8 +556,10 @@ insert into public.organization_invitations (
   email_normalized,
   roles,
   status,
+  provider_invitation_id,
   invited_by,
-  expires_at
+  expires_at,
+  delivery_state
 )
 values (
   '60000000-0000-4000-8000-000000000001',
@@ -561,8 +567,10 @@ values (
   'invited-coach@example.test',
   array['coach']::public.organization_role[],
   'pending',
+  'provider-first',
   '20000000-0000-4000-8000-000000000001',
-  now() + interval '1 day'
+  now() + interval '1 hour',
+  'sent'
 );
 
 select set_config(

@@ -16,6 +16,7 @@ import {
   handleCorsPreflight,
   parseAllowedOrigins,
 } from '../_shared/cors.ts';
+import { resolveAuthEmails } from '../_shared/adminUsers.ts';
 
 class AuthenticationError extends Error {}
 class ConfigurationError extends Error {}
@@ -215,14 +216,24 @@ async function listMembers(
 
   // The privileged Auth API is only reached after current-row owner checks.
   const admin = serviceClient();
-  const emails = await Promise.all(
-    userIds.map(async (userId) => {
-      const { data, error } = await admin.auth.admin.getUserById(userId);
-      if (error || !data.user.email) {
-        throw new Error('member_email_read_failed');
-      }
-      return [userId, data.user.email] as const;
-    }),
+  const emailsByUser = await resolveAuthEmails(
+    {
+      async listUsers(page, perPage) {
+        const { data, error } = await admin.auth.admin.listUsers({
+          page,
+          perPage,
+        });
+        if (error) {
+          throw error;
+        }
+        return data.users.map((authUser) => ({
+          id: authUser.id,
+          email: authUser.email,
+        }));
+      },
+    },
+    userIds,
+    { perPage: 1000, maxPages: 100 },
   );
 
   const rolesByMembership = new Map<string, OrganizationRole[]>();
@@ -234,8 +245,6 @@ async function listMembers(
   const namesByUser = new Map(
     profiles.map((profile) => [profile.id, profile.display_name]),
   );
-  const emailsByUser = new Map(emails);
-
   const members: AdminMember[] = memberships.map((membership) => ({
     membershipId: membership.id,
     userId: membership.user_id,
