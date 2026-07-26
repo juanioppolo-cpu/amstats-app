@@ -51,14 +51,6 @@ const DATA_ENTRY_CARDS: DataEntryCardDef[] = [
     route: '/forms/antropometria-template-id',
   },
   {
-    id: 'nutricion',
-    name: 'Nutrición & Suplementación',
-    category: 'NUTRICIÓN DEPORTIVA',
-    icon: Apple,
-    color: '#22C55E',
-    route: '/forms/nutricion-template-id',
-  },
-  {
     id: 'gimnasio',
     name: 'Fuerza & 1RM Gimnasio',
     category: 'PREPARACIÓN FÍSICA',
