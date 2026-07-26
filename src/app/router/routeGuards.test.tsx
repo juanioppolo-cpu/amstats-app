@@ -6,6 +6,7 @@ import { AuthContext } from '@/modules/auth/authContext';
 import { RequireAuth } from './RequireAuth';
 import { RequireMembership } from './RequireMembership';
 import { RequireCapability } from './RequireCapability';
+import { RequireSignedOut } from './RequireSignedOut';
 
 afterEach(() => {
   cleanup();
@@ -46,6 +47,7 @@ function renderGuard(
           </Route>
           <Route path="/login" element={<p>Login page</p>} />
           <Route path="/membership-pending" element={<p>Membership pending page</p>} />
+          <Route path="/" element={<p>Application home</p>} />
         </Routes>
       </MemoryRouter>
     </AuthContext.Provider>,
@@ -73,6 +75,13 @@ function renderNestedGuards(value: AuthContextValue) {
 }
 
 describe('route guards', () => {
+  it('sends an active user away from login and into the application', () => {
+    renderGuard(<RequireSignedOut />, authValue(), '/protected');
+
+    expect(screen.getByText('Application home')).toBeInTheDocument();
+    expect(screen.queryByText('Login page')).not.toBeInTheDocument();
+  });
+
   it('nested guards render 403 before the final Outlet for active members without permission', () => {
     renderNestedGuards(authValue({
       session: {

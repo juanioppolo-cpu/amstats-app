@@ -12,6 +12,7 @@ import { Toaster } from 'sonner';
 import { RequireAuth } from '@/app/router/RequireAuth';
 import { RequireCapability } from '@/app/router/RequireCapability';
 import { RequireMembership } from '@/app/router/RequireMembership';
+import { RequireSignedOut } from '@/app/router/RequireSignedOut';
 import { NotFoundPage } from '@/app/router/NotFoundPage';
 import { routePolicy } from '@/app/router/routePolicy';
 import { AccountSetupPage } from '@/modules/auth/AccountSetupPage';
@@ -169,7 +170,9 @@ function AuditUnavailablePage() {
 export function ProductionRoutes() {
   return (
     <Routes>
-      <Route path="/login" element={<LoginPage />} />
+      <Route element={<RequireSignedOut />}>
+        <Route path="/login" element={<LoginPage />} />
+      </Route>
       <Route path="/auth/callback" element={<AuthCallbackPage />} />
 
       <Route element={<RequireAuth />}>
