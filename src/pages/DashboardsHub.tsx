@@ -13,7 +13,6 @@ import {
   TrendingUp,
   Crosshair,
   ScanLine,
-  ChevronRight,
   Lock,
   BarChart2,
 } from 'lucide-react';
@@ -21,105 +20,94 @@ import {
 interface DashCard {
   id: string;
   title: string;
-  description: string;
+  category: string;
   icon: React.ElementType;
   route: string;
   module: string;
   color: string;
-  gradient: string;
-  badge?: string; // optional tag like "Próximamente"
 }
 
 const DASH_CARDS: DashCard[] = [
   {
     id: 'team-overview',
     title: 'Resumen del Equipo',
-    description: 'Vista general del estado del plantel: wellness, lesiones, asistencia y cargas.',
+    category: 'PLANTEL & ASISTENCIA',
     icon: LayoutGrid,
     route: '/dashboards/manager',
     module: 'manager',
-    color: '#3b82f6',
-    gradient: 'rgba(59,130,246,0.08)',
+    color: '#38BDF8',
   },
   {
     id: 'player',
     title: 'Dashboard del Jugador',
-    description: 'Perfil individual: carga, wellness, historial médico y rendimiento físico.',
+    category: 'PERFIL INDIVIDUAL',
     icon: UserCircle,
     route: '/dashboards/player',
     module: 'manager',
-    color: '#818cf8',
-    gradient: 'rgba(129,140,248,0.08)',
+    color: '#38BDF8',
   },
   {
     id: 'wellness',
-    title: 'Wellness Dashboard',
-    description: 'Seguimiento de sueño, fatiga, humor, dolor muscular y tendencias del plantel.',
+    title: 'Wellness & Predisposición',
+    category: 'WELLNESS & RECUPERACIÓN',
     icon: Gauge,
     route: '/dashboards/wellness',
     module: 'wellness',
-    color: '#10b981',
-    gradient: 'rgba(16,185,129,0.08)',
+    color: '#D97706',
   },
   {
     id: 'medical',
     title: 'Dashboard Médico',
-    description: 'Lesiones activas, disponibilidad, seguimiento de rehabilitación y reportes.',
+    category: 'DEPARTAMENTO MÉDICO',
     icon: ShieldPlus,
     route: '/dashboards/medical',
     module: 'medical',
-    color: '#f87171',
-    gradient: 'rgba(248,113,113,0.08)',
+    color: '#EF4444',
   },
   {
     id: 'nutrition',
     title: 'Antropometría & Nutrición',
-    description: 'Composición corporal por 5 componentes, somatotipo, gasto energético (GET) e hidratación.',
+    category: 'COMPOSICIÓN CORPORAL',
     icon: Scale,
     route: '/dashboards/nutrition',
     module: 'nutrition',
-    color: '#f59e0b',
-    gradient: 'rgba(245,158,11,0.08)',
+    color: '#22C55E',
   },
   {
     id: 'physical',
-    title: 'Fuerza & Testing',
-    description: 'Evolución de 1RM, tests de campo, velocidad, potencia y carga de entrenamiento.',
+    title: 'Fuerza & Cargas Físicas',
+    category: 'PREPARACIÓN FÍSICA',
     icon: TrendingUp,
     route: '/dashboards/physical',
     module: 'physical',
-    color: '#a78bfa',
-    gradient: 'rgba(167,139,250,0.08)',
+    color: '#A78BFA',
   },
   {
     id: 'match-stats',
     title: 'Estadísticas de Partido',
-    description: 'KPIs de partido, frecuencia de acciones, efectividad y comparación de rivales.',
+    category: 'ANÁLISIS DE PARTIDO',
     icon: Crosshair,
     route: '/video-tagging',
     module: 'video-tagging',
-    color: '#38bdf8',
-    gradient: 'rgba(56,189,248,0.08)',
+    color: '#E879F9',
   },
   {
     id: 'video-analysis',
     title: 'Análisis de Video',
-    description: 'Motor de etiquetado, línea del tiempo de jugadas, mapas de calor y clips.',
+    category: 'ANÁLISIS VÍDEO',
     icon: ScanLine,
     route: '/video-tagging',
     module: 'video-tagging',
-    color: '#fb7185',
-    gradient: 'rgba(251,113,133,0.08)',
+    color: '#E879F9',
   },
   {
     id: 'game-sequences',
     title: 'Secuencias de Juego',
-    description: 'Fases del partido, tiempos de posesión y volumen de juego (BIP) contra oponentes.',
+    category: 'ANÁLISIS TÁCTICO',
     icon: Gauge,
     route: '/dashboards/secuencias',
     module: 'video-tagging',
-    color: '#f59e0b',
-    gradient: 'rgba(245,158,11,0.08)',
+    color: '#38BDF8',
   },
 ];
 
@@ -154,34 +142,23 @@ export function DashboardsHub() {
   const locked     = DASH_CARDS.filter(c => !canViewModule(c.module));
 
   return (
-    <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
+    <div style={{ maxWidth: '1280px', margin: '0 auto' }}>
 
       {/* Header */}
-      <div style={{ marginBottom: '2.5rem' }}>
-        <h1 style={{
-          margin: '0 0 0.5rem',
-          fontSize: '2rem',
-          fontWeight: 800,
-          background: 'linear-gradient(to right, #f1f5f9, #94a3b8)',
-          WebkitBackgroundClip: 'text',
-          WebkitTextFillColor: 'transparent',
-          backgroundClip: 'text',
-        }}>
+      <div style={{ marginBottom: '1.5rem' }}>
+        <h1 className="text-h1" style={{ margin: 0 }}>
           Dashboards
         </h1>
-        <p style={{ margin: 0, color: '#64748b', fontSize: '1rem' }}>
-          Seleccioná el dashboard que querés visualizar.
-        </p>
       </div>
 
-      {/* Accessible cards */}
+      {/* Accessible Technical Panel Cards - 2 Cards Per Line */}
       {accessible.length > 0 && (
         <div style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
-          gap: '1.5rem',
-          marginBottom: locked.length > 0 ? '3rem' : 0,
-        }}>
+          gridTemplateColumns: 'repeat(2, 1fr)',
+          gap: '1rem',
+          marginBottom: locked.length > 0 ? '2rem' : 0,
+        }} className="responsive-two-column-grid">
           {accessible.map(card => {
             const Icon = card.icon;
             return (
@@ -189,82 +166,46 @@ export function DashboardsHub() {
                 key={card.id}
                 onClick={() => navigate(card.route)}
                 style={{
-                  background: 'rgba(30, 41, 59, 0.45)',
-                  backdropFilter: 'blur(16px)',
-                  WebkitBackdropFilter: 'blur(16px)',
-                  border: '1px solid rgba(255, 255, 255, 0.06)',
+                  backgroundColor: '#20293D',
+                  border: '1px solid rgba(255, 255, 255, 0.05)',
                   borderRadius: '12px',
-                  padding: '1.75rem 1.5rem',
+                  padding: '16px 20px',
                   cursor: 'pointer',
                   textAlign: 'left',
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '1rem',
-                  transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-                  boxShadow: '0 4px 20px rgba(0,0,0,0.15)',
-                  position: 'relative',
-                  overflow: 'hidden',
-                  minHeight: '170px',
+                  justifyContent: 'space-between',
+                  minHeight: '130px',
+                  transition: 'background-color 150ms ease, border-color 150ms ease',
                 }}
-                onMouseEnter={e => {
-                  const el = e.currentTarget;
-                  el.style.transform = 'translateY(-2px)';
-                  el.style.boxShadow = `0 8px 24px -4px rgba(0,0,0,0.35)`;
-                  el.style.borderColor = card.color;
-                  el.style.backgroundColor = 'rgba(30, 41, 59, 0.6)';
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.backgroundColor = '#27324A';
                 }}
-                onMouseLeave={e => {
-                  const el = e.currentTarget;
-                  el.style.transform = 'translateY(0)';
-                  el.style.boxShadow = '0 4px 20px rgba(0,0,0,0.15)';
-                  el.style.borderColor = 'rgba(255, 255, 255, 0.06)';
-                  el.style.backgroundColor = 'rgba(30, 41, 59, 0.45)';
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.backgroundColor = '#20293D';
                 }}
               >
-                {/* Badge (e.g. "Próximamente") */}
-                {card.badge && (
-                  <div style={{
-                    position: 'absolute',
-                    top: '1rem', right: '1rem',
-                    background: 'rgba(255,255,255,0.06)',
-                    border: '1px solid rgba(255,255,255,0.1)',
-                    borderRadius: '4px',
-                    padding: '0.15rem 0.5rem',
-                    fontSize: '0.62rem',
-                    fontWeight: 800,
-                    color: '#f59e0b',
-                    letterSpacing: '0.5px',
-                    textTransform: 'uppercase',
-                  }}>
-                    {card.badge}
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+                    <Icon size={20} strokeWidth={1.75} color={card.color} />
+                    <span className="text-label" style={{ color: card.color }}>
+                      {card.category}
+                    </span>
                   </div>
-                )}
 
-                {/* Icon */}
-                <div style={{
-                  width: '40px', height: '40px',
-                  borderRadius: '8px',
-                  background: 'rgba(255, 255, 255, 0.03)',
-                  border: '1px solid rgba(255, 255, 255, 0.06)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  flexShrink: 0,
-                }}>
-                  <Icon size={18} color={card.color} strokeWidth={2} />
-                </div>
-
-                {/* Text */}
-                <div style={{ flex: 1, paddingBottom: '0.5rem' }}>
-                  <div style={{ fontWeight: 800, fontSize: '0.98rem', color: '#f8fafc', marginBottom: '0.35rem' }}>
+                  <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: '#F8FAFC', lineHeight: 1.3 }}>
                     {card.title}
-                  </div>
-                  <div style={{ fontSize: '0.78rem', color: '#94a3b8', lineHeight: 1.5 }}>
-                    {card.description}
-                  </div>
+                  </h3>
                 </div>
 
-                {/* Arrow indicator */}
-                <div style={{ position: 'absolute', bottom: '1.25rem', right: '1.25rem', color: '#64748b', opacity: 0.5 }}>
-                  <ChevronRight size={16} />
+                <div style={{ marginTop: '12px' }}>
+                  <div style={{ width: '100%', height: '1px', backgroundColor: card.color, opacity: 0.5, marginBottom: '8px' }} />
+
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center' }}>
+                    <span style={{ fontSize: '12px', fontWeight: 500, color: '#A8B3C7' }}>
+                      Abrir →
+                    </span>
+                  </div>
                 </div>
               </button>
             );
@@ -272,132 +213,117 @@ export function DashboardsHub() {
         </div>
       )}
 
-      {/* Locked cards */}
+      {/* Locked Technical Panel Cards - 2 Cards Per Line */}
       {locked.length > 0 && (
-        <>
-          <div style={{ marginBottom: '1rem' }}>
-            <h3 style={{
-              margin: 0, fontSize: '0.75rem', textTransform: 'uppercase',
-              letterSpacing: '1px', color: '#475569',
-              display: 'flex', alignItems: 'center', gap: '0.5rem',
-              fontWeight: 800
-            }}>
-              <Lock size={12} />
-              Sin acceso con tu rol actual
-            </h3>
-          </div>
+        <div style={{ marginTop: '1rem' }}>
+          <span className="text-label" style={{ marginBottom: '0.75rem', display: 'block', color: '#73809B' }}>
+            Módulos restringidos por rol
+          </span>
           <div style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
-            gap: '1.5rem',
-          }}>
+            gridTemplateColumns: 'repeat(2, 1fr)',
+            gap: '1rem',
+            opacity: 0.4,
+          }} className="responsive-two-column-grid">
             {locked.map(card => {
               const Icon = card.icon;
               return (
                 <div
                   key={card.id}
                   style={{
-                    background: 'rgba(15,23,42,0.15)',
-                    border: '1px solid rgba(255,255,255,0.03)',
+                    backgroundColor: '#1C2438',
+                    border: '1px solid rgba(255, 255, 255, 0.05)',
                     borderRadius: '12px',
-                    padding: '1.75rem 1.5rem',
-                    display: 'flex', flexDirection: 'column', gap: '1rem',
-                    opacity: 0.4, filter: 'grayscale(100%)',
-                    minHeight: '170px', position: 'relative', cursor: 'not-allowed',
+                    padding: '16px 20px',
+                    textAlign: 'left',
+                    minHeight: '130px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
                   }}
                 >
-                  <div style={{
-                    width: '40px', height: '40px', borderRadius: '8px',
-                    background: 'rgba(255,255,255,0.02)',
-                    border: '1px solid rgba(255,255,255,0.04)',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  }}>
-                    <Icon size={18} color="#475569" strokeWidth={2} />
-                  </div>
                   <div>
-                    <div style={{ fontWeight: 800, fontSize: '0.98rem', color: '#475569', marginBottom: '0.35rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                      <Icon size={20} strokeWidth={1.75} color="#73809B" />
+                      <Lock size={15} strokeWidth={1.75} color="#73809B" />
+                    </div>
+                    <span className="text-label" style={{ color: '#73809B' }}>
+                      {card.category}
+                    </span>
+                    <h3 style={{ margin: '0.2rem 0 0', fontSize: '16px', fontWeight: 600, color: '#73809B' }}>
                       {card.title}
-                    </div>
-                    <div style={{ fontSize: '0.78rem', color: '#475569', lineHeight: 1.5 }}>
-                      {card.description}
-                    </div>
+                    </h3>
                   </div>
-                  <div style={{ position: 'absolute', top: '1.25rem', right: '1.25rem' }}>
-                    <Lock size={14} color="#475569" />
+
+                  <div style={{ marginTop: '12px' }}>
+                    <div style={{ width: '100%', height: '1px', backgroundColor: '#2D3852', marginBottom: '8px' }} />
+                    <span style={{ fontSize: '12px', color: '#73809B', display: 'block', textAlign: 'right' }}>
+                      Bloqueado
+                    </span>
                   </div>
                 </div>
               );
             })}
           </div>
-        </>
+        </div>
       )}
 
-      {/* Custom Dashboards Section */}
+      {/* Custom Dashboards Section - 2 Cards Per Line */}
       {customDashboards.length > 0 && (
-        <div style={{ marginTop: '3.5rem' }}>
-          <div style={{ marginBottom: '1.25rem', borderBottom: '1px solid rgba(255,255,255,0.05)', paddingBottom: '0.5rem' }}>
-            <h3 style={{
-              margin: 0, fontSize: '0.82rem', textTransform: 'uppercase',
-              letterSpacing: '1px', color: '#f59e0b',
-              display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 800
-            }}>
-              📊 Tableros Personalizados (Dashboard Builder)
-            </h3>
-          </div>
+        <div style={{ marginTop: '2.5rem' }}>
+          <span className="text-label" style={{ marginBottom: '0.75rem', display: 'block', color: '#D97706' }}>
+            Tableros personalizados (Dashboard builder)
+          </span>
           <div style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
-            gap: '1.5rem',
-          }}>
+            gridTemplateColumns: 'repeat(2, 1fr)',
+            gap: '1rem',
+          }} className="responsive-two-column-grid">
             {customDashboards.map(db => (
-              <div
+              <button
                 key={db.id}
                 onClick={() => navigate(`/dashboards/custom/${db.id}`)}
                 style={{
-                  background: 'rgba(30, 41, 59, 0.45)',
-                  border: '1px solid rgba(255, 255, 255, 0.06)',
+                  backgroundColor: '#20293D',
+                  border: '1px solid rgba(255, 255, 255, 0.05)',
                   borderRadius: '12px',
-                  padding: '1.75rem 1.5rem',
-                  display: 'flex', flexDirection: 'column', gap: '1rem',
-                  cursor: 'pointer', transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-                  minHeight: '170px',
-                  boxShadow: '0 4px 20px rgba(0,0,0,0.15)',
-                  position: 'relative'
+                  padding: '16px 20px',
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                  minHeight: '130px',
+                  transition: 'background-color 150ms ease',
                 }}
-                onMouseEnter={e => {
-                  const el = e.currentTarget;
-                  el.style.transform = 'translateY(-2px)';
-                  el.style.boxShadow = `0 8px 24px -4px rgba(0,0,0,0.35)`;
-                  el.style.borderColor = '#f59e0b';
-                  el.style.backgroundColor = 'rgba(30, 41, 59, 0.6)';
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.backgroundColor = '#27324A';
                 }}
-                onMouseLeave={e => {
-                  const el = e.currentTarget;
-                  el.style.transform = 'translateY(0)';
-                  el.style.boxShadow = '0 4px 20px rgba(0,0,0,0.15)';
-                  el.style.borderColor = 'rgba(255, 255, 255, 0.06)';
-                  el.style.backgroundColor = 'rgba(30, 41, 59, 0.45)';
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.backgroundColor = '#20293D';
                 }}
               >
-                <div style={{
-                  width: '40px', height: '40px', borderRadius: '8px',
-                  background: 'rgba(245,158,11,0.05)',
-                  border: '1px solid rgba(245,158,11,0.12)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  color: '#f59e0b'
-                }}>
-                  <BarChart2 size={18} strokeWidth={2} />
-                </div>
                 <div>
-                  <div style={{ fontWeight: 800, fontSize: '0.98rem', color: '#f8fafc', marginBottom: '0.35rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    {db.name}
-                    <ChevronRight size={16} color="#64748b" />
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+                    <BarChart2 size={20} strokeWidth={1.75} color="#D97706" />
+                    <span className="text-label" style={{ color: '#D97706' }}>
+                      CUSTOM
+                    </span>
                   </div>
-                  <div style={{ fontSize: '0.78rem', color: '#94a3b8', lineHeight: 1.5 }}>
-                    {db.description || 'Monitoreo de métricas personalizadas.'}
+                  <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: '#F8FAFC', lineHeight: 1.3 }}>
+                    {db.name}
+                  </h3>
+                </div>
+
+                <div style={{ marginTop: '12px' }}>
+                  <div style={{ width: '100%', height: '1px', backgroundColor: '#D97706', opacity: 0.5, marginBottom: '8px' }} />
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center' }}>
+                    <span style={{ fontSize: '12px', fontWeight: 500, color: '#A8B3C7' }}>
+                      Abrir →
+                    </span>
                   </div>
                 </div>
-              </div>
+              </button>
             ))}
           </div>
         </div>

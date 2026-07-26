@@ -104,3 +104,4 @@ npm run build:demo
 - [Production foundation design](docs/superpowers/specs/2026-07-25-ams-production-foundation-design.md)
 - [Implementation plan](docs/superpowers/plans/2026-07-25-ams-production-foundation.md)
 - [Bootstrap and environment operations](docs/operations/bootstrap-and-environments.md)
+- [Continuidad funcional y promoción de módulos legacy](docs/production/legacy-feature-promotion-roadmap.md)

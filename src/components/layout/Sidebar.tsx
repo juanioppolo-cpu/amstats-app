@@ -14,7 +14,7 @@ import {
 
 const STORAGE_KEY = 'ams_sidebar_collapsed';
 
-export function Sidebar({ modules }: { modules: string[] }) {
+export function Sidebar({ modules }: { modules?: string[] }) {
   const { isAdmin } = usePermissions();
 
   const [collapsed, setCollapsed] = useState<boolean>(() => {
@@ -34,13 +34,11 @@ export function Sidebar({ modules }: { modules: string[] }) {
     to,
     icon: Icon,
     label,
-    accentColor,
     end,
   }: {
     to: string;
     icon: React.ElementType;
     label: string;
-    accentColor?: string;
     end?: boolean;
   }) => (
     <li>
@@ -49,21 +47,20 @@ export function Sidebar({ modules }: { modules: string[] }) {
         end={end}
         data-tooltip={label}
         style={({ isActive }) => ({
-          background: isActive
-            ? accentColor
-                ? `linear-gradient(135deg, ${accentColor}20, ${accentColor}08)`
-                : 'rgba(59,130,246,0.15)'
-            : undefined,
-          borderLeft: isActive
-            ? `3px solid ${accentColor ?? '#60a5fa'}`
-            : '3px solid transparent',
-          color: isActive ? (accentColor ?? '#60a5fa') : undefined,
-          borderRadius: isActive ? '0 8px 8px 0' : '8px',
-          fontWeight: isActive ? 600 : 500,
+          background: isActive ? 'rgba(245, 158, 11, 0.08)' : undefined,
+          borderLeft: isActive ? '3px solid #f59e0b' : '3px solid transparent',
+          color: isActive ? '#f59e0b' : '#94a3b8',
+          borderRadius: isActive ? '2px 6px 6px 2px' : '6px',
+          fontWeight: isActive ? 500 : 400,
+          fontSize: '14px',
+          padding: '0.55rem 0.75rem',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '0.65rem'
         })}
       >
-        <span className="sidebar-link-icon">
-          <Icon size={16} strokeWidth={1.8} />
+        <span className="sidebar-link-icon" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '20px' }}>
+          <Icon size={20} strokeWidth={1.75} />
         </span>
         <span className="sidebar-link-label">{label}</span>
       </NavLink>
@@ -71,7 +68,9 @@ export function Sidebar({ modules }: { modules: string[] }) {
   );
 
   const SectionHeading = ({ label }: { label: string }) => (
-    <h4>{label}</h4>
+    <h4 style={{ fontSize: '11px', fontWeight: 500, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em', margin: '0 0 0.6rem 0.65rem' }}>
+      {label}
+    </h4>
   );
 
   return (
@@ -84,57 +83,51 @@ export function Sidebar({ modules }: { modules: string[] }) {
         title={collapsed ? 'Expandir barra lateral' : 'Colapsar barra lateral'}
         aria-label={collapsed ? 'Expandir barra lateral' : 'Colapsar barra lateral'}
       >
-        <ChevronLeft size={14} strokeWidth={2.5} />
+        <ChevronLeft size={14} strokeWidth={2} />
       </button>
 
       {/* === Main Navigation === */}
-      <div className="nav-group" style={{ marginTop: '0.5rem' }}>
+      <div className="nav-group" style={{ marginTop: '0.25rem' }}>
         <SectionHeading label="Navegación" />
         <ul>
           <SidebarLink
             to="/"
             icon={Home}
             label="Inicio"
-            accentColor="#fb7185"
             end
           />
           <SidebarLink
             to="/data-entry"
             icon={DatabaseZap}
-            label="Carga de Datos"
-            accentColor="#38bdf8"
+            label="Carga de datos"
           />
           <SidebarLink
             to="/calendar"
             icon={Calendar}
             label="Calendario"
-            accentColor="#f59e0b"
           />
           <SidebarLink
             to="/dashboards"
             icon={LayoutDashboard}
             label="Dashboards"
-            accentColor="#a78bfa"
           />
         </ul>
       </div>
 
       {/* === Settings & Admin === */}
-      <div className="nav-group">
+      <div className="nav-group" style={{ marginTop: '1.5rem' }}>
         <SectionHeading label="Configuración" />
         <ul>
           <SidebarLink
             to="/reports"
             icon={FileText}
             label="Reportes & CSV"
-            accentColor="#10b981"
           />
           {(isAdmin || !isSupabaseConfigured) && (
             <SidebarLink
               to="/admin"
               icon={Settings}
-              label="Admin Portal"
-              accentColor="#f59e0b"
+              label="Admin portal"
             />
           )}
         </ul>

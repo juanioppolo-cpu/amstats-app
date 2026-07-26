@@ -125,7 +125,7 @@ export function WellnessCheckin() {
     localStorage.setItem('mock_form_responses', JSON.stringify(responsesList));
 
     setSubmittedCheckin(submission);
-    toast.success('✨ Check-in de Wellness registrado exitosamente');
+    toast.success('Check-in de Wellness registrado con éxito');
   };
 
   // Reset Checkin Form
@@ -151,9 +151,8 @@ export function WellnessCheckin() {
     const insights: string[] = [];
     const recommendations: Array<{ id: string; text: string; category: 'hydration' | 'mobility' | 'sleep' | 'nutrition' | 'medical' | 'recovery' }> = [];
 
-    // Insights logic
     if (submittedCheckin.sleep >= 4) {
-      insights.push('Dormiste mejor que ayer (calidad óptima de descanso).');
+      insights.push('Calidad óptima de descanso registrada anoche.');
     } else {
       insights.push('Registraste pocas horas de descanso anoche.');
     }
@@ -167,20 +166,18 @@ export function WellnessCheckin() {
     if (!submittedCheckin.hasPain) {
       insights.push('No reportaste molestias ni dolores musculares hoy.');
     } else {
-      insights.push(`Reportaste molestia en área anatómica (${submittedCheckin.painType || 'Dolor'} nivel ${submittedCheckin.painIntensity}/10).`);
+      insights.push(`Reportaste molestia localizada (${submittedCheckin.painType || 'Dolor'} nivel ${submittedCheckin.painIntensity}/10).`);
     }
 
     if (submittedCheckin.energy >= 4) {
-      insights.push('Tu nivel de energía está por encima del promedio semanal.');
+      insights.push('Nivel de energía por encima del promedio semanal.');
     }
 
-    // Dynamic Recommendations logic
     recommendations.push({ id: 'rec-1', text: 'Hidratate con al menos 1.5L de agua e isotónica durante la mañana.', category: 'hydration' });
     recommendations.push({ id: 'rec-2', text: 'Realizá 10 minutos de movilidad articular activa previa al entreno.', category: 'mobility' });
     recommendations.push({ id: 'rec-3', text: 'Priorizá 8 horas de sueño esta noche sin pantallas 1h antes.', category: 'sleep' });
     recommendations.push({ id: 'rec-4', text: 'Consumí una ingesta rica en proteínas y aminoácidos post-entrenamiento.', category: 'nutrition' });
 
-    // Conditional overrides
     if (submittedCheckin.hasPain) {
       recommendations.unshift({
         id: 'rec-med',
@@ -197,14 +194,6 @@ export function WellnessCheckin() {
       });
     }
 
-    if (submittedCheckin.sleep <= 2) {
-      recommendations.push({
-        id: 'rec-sleep-hygiene',
-        text: '💤 Aplicá protocolo de higiene del sueño: habitación oscura, 19°C y técnica de respiración 4-7-8.',
-        category: 'sleep'
-      });
-    }
-
     return { insights, recommendations };
   }, [submittedCheckin]);
 
@@ -212,31 +201,25 @@ export function WellnessCheckin() {
     <div style={{ maxWidth: '780px', width: '100%', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '1.5rem', color: '#f8fafc' }}>
       
       {!submittedCheckin ? (
-        <div style={{
-          background: 'rgba(30, 41, 59, 0.45)',
-          backdropFilter: 'blur(16px)',
-          WebkitBackdropFilter: 'blur(16px)',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
-          borderRadius: '20px',
-          padding: '2.25rem',
+        <div className="card" style={{
+          padding: '2rem',
           display: 'flex',
           flexDirection: 'column',
-          gap: '1.75rem',
-          boxShadow: '0 8px 32px rgba(0,0,0,0.25)'
+          gap: '1.75rem'
         }}>
           
           {/* Form Title & Progress Bar */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
               <div>
-                <h2 style={{ margin: 0, fontSize: '1.6rem', fontWeight: 900, color: '#f8fafc', letterSpacing: '-0.01em' }}>
+                <h2 className="text-h1" style={{ margin: 0 }}>
                   Wellness Diario
                 </h2>
-                <p style={{ margin: '0.25rem 0 0', color: '#94a3b8', fontSize: '0.88rem' }}>
+                <p className="text-secondary" style={{ margin: '0.25rem 0 0', color: '#94a3b8' }}>
                   Completá el estado psicofísico del atleta antes del entrenamiento. (Tiempo: ~25 seg)
                 </p>
               </div>
-              <span style={{ fontSize: '0.78rem', fontWeight: 800, color: '#f59e0b', backgroundColor: 'rgba(245, 158, 11, 0.12)', border: '1px solid rgba(245,158,11,0.25)', padding: '0.3rem 0.75rem', borderRadius: '20px' }}>
+              <span className="text-caption" style={{ color: '#f59e0b', backgroundColor: 'rgba(245, 158, 11, 0.12)', border: '1px solid rgba(245,158,11,0.2)', padding: '0.25rem 0.65rem', borderRadius: '12px', fontWeight: 500 }}>
                 Paso {currentStep} de 7
               </span>
             </div>
@@ -248,11 +231,11 @@ export function WellnessCheckin() {
               justifyContent: 'space-between',
               backgroundColor: 'rgba(15, 23, 42, 0.6)',
               padding: '0.75rem 1rem',
-              borderRadius: '12px',
-              border: '1px solid rgba(245, 158, 11, 0.3)',
+              borderRadius: '10px',
+              border: '1px solid rgba(245, 158, 11, 0.25)',
               gap: '1rem'
             }}>
-              <label style={{ fontSize: '0.85rem', fontWeight: 800, color: '#f59e0b', display: 'flex', alignItems: 'center', gap: '0.4rem', whiteSpace: 'nowrap' }}>
+              <label className="text-secondary" style={{ color: '#f59e0b', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '0.4rem', whiteSpace: 'nowrap' }}>
                 👤 Atleta / Jugador:
               </label>
               <select
@@ -263,15 +246,15 @@ export function WellnessCheckin() {
                   setSelectedAthleteId(id);
                   if (found) setSelectedAthleteName(found.name);
                 }}
+                className="text-body"
                 style={{
                   flex: 1,
                   backgroundColor: '#1e293b',
                   color: '#ffffff',
                   border: '1px solid rgba(255, 255, 255, 0.1)',
-                  borderRadius: '8px',
-                  padding: '0.5rem 0.75rem',
-                  fontSize: '0.88rem',
-                  fontWeight: 700,
+                  borderRadius: '6px',
+                  padding: '0.45rem 0.75rem',
+                  fontWeight: 500,
                   outline: 'none',
                   cursor: 'pointer'
                 }}
@@ -284,29 +267,27 @@ export function WellnessCheckin() {
               </select>
             </div>
 
-            {/* Animated Progress Line */}
-            <div style={{ width: '100%', height: '6px', backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: '10px', overflow: 'hidden' }}>
+            {/* Progress Line */}
+            <div style={{ width: '100%', height: '4px', backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: '4px', overflow: 'hidden' }}>
               <div style={{
                 height: '100%',
                 width: `${(currentStep / 7) * 100}%`,
                 backgroundColor: '#f59e0b',
-                borderRadius: '10px',
-                boxShadow: '0 0 12px rgba(245,158,11,0.5)',
                 transition: 'width 0.3s cubic-bezier(0.4, 0, 0.2, 1)'
               }} />
             </div>
           </div>
 
           {/* QUESTIONS FLOW CONTAINER */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
             
             {/* QUESTION 1: SUEÑO */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', padding: '1.25rem', backgroundColor: 'rgba(15, 23, 42, 0.4)', borderRadius: '14px', border: '1px solid rgba(255,255,255,0.05)' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', padding: '1.25rem', backgroundColor: 'rgba(15, 23, 42, 0.4)', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.05)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span style={{ fontSize: '1.2rem' }}>😴</span>
-                <span style={{ fontSize: '0.95rem', fontWeight: 800, color: '#f8fafc' }}>1. Sueño & Descanso</span>
+                <span style={{ fontSize: '1.1rem' }}>😴</span>
+                <span className="text-card-title" style={{ fontSize: '15px' }}>1. Sueño & descanso</span>
               </div>
-              <label style={{ fontSize: '0.88rem', color: '#cbd5e1', fontWeight: 600 }}>
+              <label className="text-secondary" style={{ color: '#cbd5e1' }}>
                 ¿Cómo dormiste anoche?
               </label>
 
@@ -329,15 +310,14 @@ export function WellnessCheckin() {
                       }}
                       style={{
                         display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.35rem',
-                        padding: '0.85rem 0.5rem', borderRadius: '12px',
-                        backgroundColor: isSel ? 'rgba(245, 158, 11, 0.15)' : 'rgba(30, 41, 59, 0.6)',
-                        border: isSel ? '2px solid #f59e0b' : '1px solid rgba(255,255,255,0.06)',
-                        boxShadow: isSel ? '0 0 16px rgba(245, 158, 11, 0.2)' : 'none',
+                        padding: '0.75rem 0.5rem', borderRadius: '8px',
+                        backgroundColor: isSel ? 'rgba(245, 158, 11, 0.12)' : 'rgba(30, 41, 59, 0.6)',
+                        border: isSel ? '1.5px solid #f59e0b' : '1px solid rgba(255,255,255,0.06)',
                         cursor: 'pointer', transition: 'all 0.15s ease'
                       }}
                     >
-                      <span style={{ fontSize: '1.5rem' }}>{opt.emoji}</span>
-                      <span style={{ fontSize: '0.75rem', fontWeight: isSel ? 800 : 600, color: isSel ? '#f59e0b' : '#94a3b8' }}>
+                      <span style={{ fontSize: '1.4rem' }}>{opt.emoji}</span>
+                      <span className="text-caption" style={{ color: isSel ? '#f59e0b' : '#94a3b8', fontWeight: isSel ? 500 : 400 }}>
                         {opt.label}
                       </span>
                     </button>
@@ -347,12 +327,12 @@ export function WellnessCheckin() {
             </div>
 
             {/* QUESTION 2: FATIGA */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', padding: '1.25rem', backgroundColor: 'rgba(15, 23, 42, 0.4)', borderRadius: '14px', border: '1px solid rgba(255,255,255,0.05)' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', padding: '1.25rem', backgroundColor: 'rgba(15, 23, 42, 0.4)', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.05)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span style={{ fontSize: '1.2rem' }}>💪</span>
-                <span style={{ fontSize: '0.95rem', fontWeight: 800, color: '#f8fafc' }}>2. Nivel de Fatiga</span>
+                <span style={{ fontSize: '1.1rem' }}>💪</span>
+                <span className="text-card-title" style={{ fontSize: '15px' }}>2. Nivel de fatiga</span>
               </div>
-              <label style={{ fontSize: '0.88rem', color: '#cbd5e1', fontWeight: 600 }}>
+              <label className="text-secondary" style={{ color: '#cbd5e1' }}>
                 ¿Qué tan fatigado te sentís hoy? (1 = Mínima, 5 = Extrema)
               </label>
 
@@ -373,11 +353,12 @@ export function WellnessCheckin() {
                         setFatigueScore(opt.score);
                         if (currentStep < 3) setCurrentStep(3);
                       }}
+                      className="text-secondary"
                       style={{
-                        padding: '0.85rem 0.5rem', borderRadius: '12px',
-                        backgroundColor: isSel ? 'rgba(245, 158, 11, 0.15)' : 'rgba(30, 41, 59, 0.6)',
-                        border: isSel ? '2px solid #f59e0b' : '1px solid rgba(255,255,255,0.06)',
-                        fontSize: '0.78rem', fontWeight: isSel ? 800 : 600,
+                        padding: '0.75rem 0.5rem', borderRadius: '8px',
+                        backgroundColor: isSel ? 'rgba(245, 158, 11, 0.12)' : 'rgba(30, 41, 59, 0.6)',
+                        border: isSel ? '1.5px solid #f59e0b' : '1px solid rgba(255,255,255,0.06)',
+                        fontWeight: isSel ? 500 : 400,
                         color: isSel ? '#f59e0b' : '#94a3b8',
                         cursor: 'pointer', transition: 'all 0.15s ease'
                       }}
@@ -390,12 +371,12 @@ export function WellnessCheckin() {
             </div>
 
             {/* QUESTION 3: DOLOR & MAPA ANATÓMICO */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', padding: '1.25rem', backgroundColor: 'rgba(15, 23, 42, 0.4)', borderRadius: '14px', border: '1px solid rgba(255,255,255,0.05)' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', padding: '1.25rem', backgroundColor: 'rgba(15, 23, 42, 0.4)', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.05)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span style={{ fontSize: '1.2rem' }}>🩹</span>
-                <span style={{ fontSize: '0.95rem', fontWeight: 800, color: '#f8fafc' }}>3. Dolor o Molestia Corporal</span>
+                <span style={{ fontSize: '1.1rem' }}>🩹</span>
+                <span className="text-card-title" style={{ fontSize: '15px' }}>3. Dolor o molestia corporal</span>
               </div>
-              <label style={{ fontSize: '0.88rem', color: '#cbd5e1', fontWeight: 600 }}>
+              <label className="text-secondary" style={{ color: '#cbd5e1' }}>
                 ¿Tenés alguna molestia o dolor muscular/articular hoy?
               </label>
 
@@ -407,15 +388,16 @@ export function WellnessCheckin() {
                     setSelectedPainRegion(null);
                     if (currentStep < 4) setCurrentStep(4);
                   }}
+                  className="text-secondary"
                   style={{
-                    padding: '0.85rem', borderRadius: '12px',
-                    backgroundColor: hasPain === false ? 'rgba(16, 185, 129, 0.2)' : 'rgba(30, 41, 59, 0.6)',
+                    padding: '0.75rem', borderRadius: '8px',
+                    backgroundColor: hasPain === false ? 'rgba(16, 185, 129, 0.15)' : 'rgba(30, 41, 59, 0.6)',
                     color: hasPain === false ? '#34d399' : '#94a3b8',
-                    border: hasPain === false ? '2px solid #10b981' : '1px solid rgba(255,255,255,0.06)',
-                    fontWeight: 800, fontSize: '0.88rem', cursor: 'pointer', transition: 'all 0.15s ease'
+                    border: hasPain === false ? '1.5px solid #10b981' : '1px solid rgba(255,255,255,0.06)',
+                    fontWeight: 500, cursor: 'pointer', transition: 'all 0.15s ease'
                   }}
                 >
-                  No (Sin Dolor)
+                  No (sin dolor)
                 </button>
 
                 <button
@@ -424,33 +406,32 @@ export function WellnessCheckin() {
                     setHasPain(true);
                     if (currentStep < 4) setCurrentStep(4);
                   }}
+                  className="text-secondary"
                   style={{
-                    padding: '0.85rem', borderRadius: '12px',
-                    backgroundColor: hasPain === true ? 'rgba(239, 68, 68, 0.2)' : 'rgba(30, 41, 59, 0.6)',
+                    padding: '0.75rem', borderRadius: '8px',
+                    backgroundColor: hasPain === true ? 'rgba(239, 68, 68, 0.15)' : 'rgba(30, 41, 59, 0.6)',
                     color: hasPain === true ? '#f87171' : '#94a3b8',
-                    border: hasPain === true ? '2px solid #ef4444' : '1px solid rgba(255,255,255,0.06)',
-                    fontWeight: 800, fontSize: '0.88rem', cursor: 'pointer', transition: 'all 0.15s ease'
+                    border: hasPain === true ? '1.5px solid #ef4444' : '1px solid rgba(255,255,255,0.06)',
+                    fontWeight: 500, cursor: 'pointer', transition: 'all 0.15s ease'
                   }}
                 >
-                  Sí (Reportar Molestia)
+                  Sí (reportar molestia)
                 </button>
               </div>
 
               {/* INTERACTIVE ANATOMICAL BODY MAP & PAIN DETAILS */}
               {hasPain && (
                 <div style={{
-                  backgroundColor: 'rgba(30, 41, 59, 0.7)', border: '1px solid rgba(239, 68, 68, 0.3)', borderRadius: '14px',
+                  backgroundColor: 'rgba(30, 41, 59, 0.6)', border: '1px solid rgba(239, 68, 68, 0.25)', borderRadius: '12px',
                   padding: '1.25rem', marginTop: '0.5rem', display: 'flex', flexDirection: 'column', gap: '1.25rem'
                 }}>
-                  <span style={{ fontSize: '0.8rem', fontWeight: 800, color: '#f87171', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                    📍 Zonas Afectadas (Mapa Anatómico):
+                  <span className="text-small-label" style={{ color: '#f87171' }}>
+                    📍 Zonas afectadas (Mapa anatómico):
                   </span>
 
-                  {/* Anatomical Map Grid Selector */}
                   <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr', gap: '1.5rem', alignItems: 'center' }}>
-                    {/* Body Highlighter Container */}
                     <div style={{
-                      backgroundColor: 'rgba(15, 23, 42, 0.6)', padding: '1rem', borderRadius: '12px', border: '1px solid rgba(239, 68, 68, 0.3)',
+                      backgroundColor: 'rgba(15, 23, 42, 0.6)', padding: '1rem', borderRadius: '10px', border: '1px solid rgba(239, 68, 68, 0.2)',
                       display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '220px'
                     }}>
                       <Body
@@ -461,16 +442,15 @@ export function WellnessCheckin() {
                       />
                     </div>
 
-                    {/* Quick Muscle Region Chips */}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                      <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#94a3b8' }}>Zonas Frecuentes:</span>
+                      <span className="text-caption" style={{ color: '#94a3b8' }}>Zonas frecuentes:</span>
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
                         {[
                           { slug: 'hamstring' as Slug, label: 'Isquiotibiales' },
                           { slug: 'quadriceps' as Slug, label: 'Cuádriceps' },
                           { slug: 'calves' as Slug, label: 'Gemelos' },
                           { slug: 'adductors' as Slug, label: 'Aductores' },
-                          { slug: 'lower-back' as Slug, label: 'Zona Lumbar' },
+                          { slug: 'lower-back' as Slug, label: 'Zona lumbar' },
                           { slug: 'knees' as Slug, label: 'Rodilla' },
                           { slug: 'ankles' as Slug, label: 'Tobillo' },
                           { slug: 'deltoids' as Slug, label: 'Hombro' }
@@ -481,12 +461,13 @@ export function WellnessCheckin() {
                               key={reg.slug}
                               type="button"
                               onClick={() => setSelectedPainRegion(reg.slug)}
+                              className="text-caption"
                               style={{
-                                padding: '0.35rem 0.65rem', borderRadius: '8px', fontSize: '0.75rem',
-                                fontWeight: isSel ? 800 : 600,
-                                backgroundColor: isSel ? '#ef4444' : 'rgba(255,255,255,0.05)',
+                                padding: '0.3rem 0.6rem', borderRadius: '6px',
+                                fontWeight: isSel ? 500 : 400,
+                                backgroundColor: isSel ? '#ef4444' : 'rgba(255,255,255,0.04)',
                                 color: isSel ? '#ffffff' : '#cbd5e1',
-                                border: isSel ? '1px solid #ef4444' : '1px solid rgba(255,255,255,0.08)',
+                                border: isSel ? '1px solid #ef4444' : '1px solid rgba(255,255,255,0.06)',
                                 cursor: 'pointer', transition: 'all 0.15s ease'
                               }}
                             >
@@ -498,13 +479,12 @@ export function WellnessCheckin() {
                     </div>
                   </div>
 
-                  {/* Pain Intensity Slider 0 to 10 */}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <label style={{ fontSize: '0.82rem', fontWeight: 700, color: '#f8fafc' }}>
-                        Intensidad del Dolor (0 a 10):
+                      <label className="text-secondary" style={{ color: '#f8fafc' }}>
+                        Intensidad del dolor (0 a 10):
                       </label>
-                      <span style={{ fontSize: '1rem', fontWeight: 900, color: '#f87171', backgroundColor: 'rgba(239, 68, 68, 0.15)', padding: '0.2rem 0.6rem', borderRadius: '6px' }}>
+                      <span className="text-secondary tabular-nums" style={{ color: '#f87171', backgroundColor: 'rgba(239, 68, 68, 0.15)', padding: '0.15rem 0.5rem', borderRadius: '4px', fontWeight: 600 }}>
                         {painIntensity} / 10
                       </span>
                     </div>
@@ -518,10 +498,9 @@ export function WellnessCheckin() {
                     />
                   </div>
 
-                  {/* Pain Type Choice Chips */}
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                    <label style={{ fontSize: '0.82rem', fontWeight: 700, color: '#f8fafc' }}>
-                      Tipo de Sintomatología:
+                    <label className="text-secondary" style={{ color: '#f8fafc' }}>
+                      Tipo de sintomatología:
                     </label>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.5rem' }}>
                       {['Rigidez', 'Dolor', 'Inflamación', 'Contractura'].map((type) => {
@@ -531,10 +510,11 @@ export function WellnessCheckin() {
                             key={type}
                             type="button"
                             onClick={() => setPainType(type as any)}
+                            className="text-caption"
                             style={{
-                              padding: '0.45rem 0.5rem', borderRadius: '8px', fontSize: '0.78rem',
-                              fontWeight: isSel ? 800 : 600,
-                              backgroundColor: isSel ? 'rgba(239,68,68,0.2)' : 'rgba(255,255,255,0.03)',
+                              padding: '0.4rem 0.5rem', borderRadius: '6px',
+                              fontWeight: isSel ? 500 : 400,
+                              backgroundColor: isSel ? 'rgba(239,68,68,0.15)' : 'rgba(255,255,255,0.03)',
                               color: isSel ? '#f87171' : '#94a3b8',
                               border: isSel ? '1px solid #ef4444' : '1px solid rgba(255,255,255,0.06)',
                               cursor: 'pointer'
@@ -552,12 +532,12 @@ export function WellnessCheckin() {
             </div>
 
             {/* QUESTION 4: ESTADO DE ÁNIMO */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', padding: '1.25rem', backgroundColor: 'rgba(15, 23, 42, 0.4)', borderRadius: '14px', border: '1px solid rgba(255,255,255,0.05)' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', padding: '1.25rem', backgroundColor: 'rgba(15, 23, 42, 0.4)', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.05)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span style={{ fontSize: '1.2rem' }}>😊</span>
-                <span style={{ fontSize: '0.95rem', fontWeight: 800, color: '#f8fafc' }}>4. Estado de Ánimo</span>
+                <span style={{ fontSize: '1.1rem' }}>😊</span>
+                <span className="text-card-title" style={{ fontSize: '15px' }}>4. Estado de ánimo</span>
               </div>
-              <label style={{ fontSize: '0.88rem', color: '#cbd5e1', fontWeight: 600 }}>
+              <label className="text-secondary" style={{ color: '#cbd5e1' }}>
                 ¿Cómo está tu predisposición y humor hoy?
               </label>
 
@@ -578,11 +558,12 @@ export function WellnessCheckin() {
                         setMoodScore(opt.score);
                         if (currentStep < 5) setCurrentStep(5);
                       }}
+                      className="text-secondary"
                       style={{
-                        padding: '0.85rem 0.5rem', borderRadius: '12px',
-                        backgroundColor: isSel ? 'rgba(245, 158, 11, 0.15)' : 'rgba(30, 41, 59, 0.6)',
-                        border: isSel ? '2px solid #f59e0b' : '1px solid rgba(255,255,255,0.06)',
-                        fontSize: '0.78rem', fontWeight: isSel ? 800 : 600,
+                        padding: '0.75rem 0.5rem', borderRadius: '8px',
+                        backgroundColor: isSel ? 'rgba(245, 158, 11, 0.12)' : 'rgba(30, 41, 59, 0.6)',
+                        border: isSel ? '1.5px solid #f59e0b' : '1px solid rgba(255,255,255,0.06)',
+                        fontWeight: isSel ? 500 : 400,
                         color: isSel ? '#f59e0b' : '#94a3b8',
                         cursor: 'pointer', transition: 'all 0.15s ease'
                       }}
@@ -595,12 +576,12 @@ export function WellnessCheckin() {
             </div>
 
             {/* QUESTION 5: ENERGÍA */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', padding: '1.25rem', backgroundColor: 'rgba(15, 23, 42, 0.4)', borderRadius: '14px', border: '1px solid rgba(255,255,255,0.05)' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', padding: '1.25rem', backgroundColor: 'rgba(15, 23, 42, 0.4)', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.05)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span style={{ fontSize: '1.2rem' }}>⚡</span>
-                <span style={{ fontSize: '0.95rem', fontWeight: 800, color: '#f8fafc' }}>5. Nivel de Energía</span>
+                <span style={{ fontSize: '1.1rem' }}>⚡</span>
+                <span className="text-card-title" style={{ fontSize: '15px' }}>5. Nivel de energía</span>
               </div>
-              <label style={{ fontSize: '0.88rem', color: '#cbd5e1', fontWeight: 600 }}>
+              <label className="text-secondary" style={{ color: '#cbd5e1' }}>
                 ¿Cómo sentís tu nivel de energía hoy?
               </label>
 
@@ -610,7 +591,7 @@ export function WellnessCheckin() {
                   { score: 2, label: '2 - Baja' },
                   { score: 3, label: '3 - Normal' },
                   { score: 4, label: '4 - Alta' },
-                  { score: 5, label: '5 - Al Máximo' }
+                  { score: 5, label: '5 - Al máximo' }
                 ].map(opt => {
                   const isSel = energyScore === opt.score;
                   return (
@@ -621,11 +602,12 @@ export function WellnessCheckin() {
                         setEnergyScore(opt.score);
                         if (currentStep < 6) setCurrentStep(6);
                       }}
+                      className="text-secondary"
                       style={{
-                        padding: '0.85rem 0.5rem', borderRadius: '12px',
-                        backgroundColor: isSel ? 'rgba(245, 158, 11, 0.15)' : 'rgba(30, 41, 59, 0.6)',
-                        border: isSel ? '2px solid #f59e0b' : '1px solid rgba(255,255,255,0.06)',
-                        fontSize: '0.78rem', fontWeight: isSel ? 800 : 600,
+                        padding: '0.75rem 0.5rem', borderRadius: '8px',
+                        backgroundColor: isSel ? 'rgba(245, 158, 11, 0.12)' : 'rgba(30, 41, 59, 0.6)',
+                        border: isSel ? '1.5px solid #f59e0b' : '1px solid rgba(255,255,255,0.06)',
+                        fontWeight: isSel ? 500 : 400,
                         color: isSel ? '#f59e0b' : '#94a3b8',
                         cursor: 'pointer', transition: 'all 0.15s ease'
                       }}
@@ -638,17 +620,17 @@ export function WellnessCheckin() {
             </div>
 
             {/* QUESTION 6: DISPONIBILIDAD PARA ENTRENAR (SLIDER 1-10) */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', padding: '1.25rem', backgroundColor: 'rgba(15, 23, 42, 0.4)', borderRadius: '14px', border: '1px solid rgba(255,255,255,0.05)' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', padding: '1.25rem', backgroundColor: 'rgba(15, 23, 42, 0.4)', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.05)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span style={{ fontSize: '1.2rem' }}>🏋️</span>
-                <span style={{ fontSize: '0.95rem', fontWeight: 800, color: '#f8fafc' }}>6. Disponibilidad para Entrenar</span>
+                <span style={{ fontSize: '1.1rem' }}>🏋️</span>
+                <span className="text-card-title" style={{ fontSize: '15px' }}>6. Disponibilidad para entrenar</span>
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <label style={{ fontSize: '0.88rem', color: '#cbd5e1', fontWeight: 600 }}>
-                  ¿Te sentís listo para entrenar al 100 % hoy?
+                <label className="text-secondary" style={{ color: '#cbd5e1' }}>
+                  ¿Te sentís listo para entrenar al 100% hoy?
                 </label>
-                <span style={{ fontSize: '1rem', fontWeight: 900, color: '#f59e0b', backgroundColor: 'rgba(245, 158, 11, 0.15)', padding: '0.2rem 0.65rem', borderRadius: '8px' }}>
+                <span className="text-secondary tabular-nums" style={{ color: '#f59e0b', backgroundColor: 'rgba(245, 158, 11, 0.12)', padding: '0.15rem 0.5rem', borderRadius: '4px', fontWeight: 600 }}>
                   {availabilityScore} / 10
                 </span>
               </div>
@@ -667,10 +649,10 @@ export function WellnessCheckin() {
             </div>
 
             {/* QUESTION 7: COMENTARIOS ADICIONALES */}
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', padding: '1.25rem', backgroundColor: 'rgba(15, 23, 42, 0.4)', borderRadius: '14px', border: '1px solid rgba(255,255,255,0.05)' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', padding: '1.25rem', backgroundColor: 'rgba(15, 23, 42, 0.4)', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.05)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span style={{ fontSize: '1.2rem' }}>💬</span>
-                <span style={{ fontSize: '0.95rem', fontWeight: 800, color: '#f8fafc' }}>7. Comentarios (Opcional)</span>
+                <span style={{ fontSize: '1.1rem' }}>💬</span>
+                <span className="text-card-title" style={{ fontSize: '15px' }}>7. Comentarios (opcional)</span>
               </div>
 
               <textarea
@@ -678,39 +660,35 @@ export function WellnessCheckin() {
                 placeholder="¿Querés agregar algo para el staff técnico o médico?"
                 value={comments}
                 onChange={(e) => setComments(e.target.value)}
+                className="text-body"
                 style={{
-                  width: '100%', padding: '0.85rem', borderRadius: '10px',
-                  border: '1px solid rgba(255,255,255,0.1)', backgroundColor: 'rgba(15, 23, 42, 0.6)',
-                  fontSize: '0.88rem', color: '#ffffff', outline: 'none'
+                  width: '100%', padding: '0.75rem', borderRadius: '8px',
+                  border: '1px solid rgba(255,255,255,0.08)', backgroundColor: 'rgba(15, 23, 42, 0.6)',
+                  color: '#ffffff', outline: 'none'
                 }}
               />
             </div>
 
           </div>
 
-          {/* SUBMIT BUTTON (AMS GOLD) */}
+          {/* SUBMIT BUTTON */}
           <button
             type="button"
             onClick={handleSubmitWellness}
+            className="btn-primary"
             style={{
               width: '100%',
-              padding: '1.1rem',
-              borderRadius: '14px',
-              border: 'none',
-              backgroundColor: '#f59e0b',
-              color: '#000000',
-              fontSize: '1.05rem',
-              fontWeight: 900,
-              cursor: 'pointer',
-              boxShadow: '0 8px 24px rgba(245, 158, 11, 0.35)',
+              padding: '1rem',
+              borderRadius: '10px',
+              fontSize: '15px',
+              fontWeight: 600,
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: '0.65rem',
-              transition: 'all 0.2s ease'
+              gap: '0.5rem'
             }}
           >
-            <Sparkles size={20} color="#000000" />
+            <Sparkles size={18} color="#000000" />
             Enviar Wellness
           </button>
 
@@ -720,37 +698,27 @@ export function WellnessCheckin() {
         /* ========================================================================= */
         /* AFTER SUBMIT: AI RECOVERY CARD ("Tu estado hoy")                           */
         /* ========================================================================= */
-        <div style={{
-          background: 'rgba(30, 41, 59, 0.55)',
-          backdropFilter: 'blur(16px)',
-          border: '1px solid rgba(255, 255, 255, 0.08)',
-          borderRadius: '24px',
-          padding: '2.5rem',
+        <div className="card" style={{
+          padding: '2rem',
           display: 'flex',
           flexDirection: 'column',
-          gap: '2rem',
-          boxShadow: '0 12px 40px rgba(0, 0, 0, 0.3)'
+          gap: '1.75rem'
         }}>
           
           {/* Header Banner */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.06)', paddingBottom: '1.25rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-              <div style={{ width: '40px', height: '40px', borderRadius: '10px', backgroundColor: 'rgba(245, 158, 11, 0.15)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#f59e0b' }}>
-                <Sparkles size={22} />
-              </div>
+              <Sparkles size={20} color="#f59e0b" />
               <div>
-                <h2 style={{ margin: 0, fontSize: '1.4rem', fontWeight: 900, color: '#f8fafc' }}>Tu estado hoy</h2>
-                <span style={{ fontSize: '0.78rem', color: '#94a3b8' }}>Diagnóstico inteligente generado automáticamente</span>
+                <h2 className="text-h2" style={{ margin: 0 }}>Tu estado hoy</h2>
+                <span className="text-secondary" style={{ color: '#64748b' }}>Diagnóstico inteligente generado automáticamente</span>
               </div>
             </div>
 
             <button
               onClick={handleResetForm}
-              style={{
-                backgroundColor: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)',
-                color: '#cbd5e1', padding: '0.45rem 0.95rem', borderRadius: '8px',
-                fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer'
-              }}
+              className="btn-secondary text-caption"
+              style={{ padding: '0.4rem 0.85rem' }}
             >
               Editar Check-in
             </button>
@@ -758,10 +726,10 @@ export function WellnessCheckin() {
 
           {/* READINESS SCORE BADGE & STATUS */}
           <div style={{
-            backgroundColor: submittedCheckin.readinessScore >= 80 ? 'rgba(16,185,129,0.1)' : submittedCheckin.readinessScore >= 60 ? 'rgba(245,158,11,0.1)' : 'rgba(239,68,68,0.1)',
-            border: `1.5px solid ${submittedCheckin.readinessScore >= 80 ? '#10b981' : submittedCheckin.readinessScore >= 60 ? '#f59e0b' : '#ef4444'}`,
-            borderRadius: '16px',
-            padding: '1.75rem',
+            backgroundColor: submittedCheckin.readinessScore >= 80 ? 'rgba(16,185,129,0.08)' : submittedCheckin.readinessScore >= 60 ? 'rgba(245,158,11,0.08)' : 'rgba(239,68,68,0.08)',
+            border: `1px solid ${submittedCheckin.readinessScore >= 80 ? 'rgba(16,185,129,0.25)' : submittedCheckin.readinessScore >= 60 ? 'rgba(245,158,11,0.25)' : 'rgba(239,68,68,0.25)'}`,
+            borderRadius: '12px',
+            padding: '1.5rem',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -769,41 +737,40 @@ export function WellnessCheckin() {
             gap: '1.5rem'
           }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-              <span style={{ fontSize: '0.75rem', fontWeight: 800, textTransform: 'uppercase', color: '#94a3b8', letterSpacing: '0.05em' }}>
-                Índice de Disponibilidad (Readiness Score)
+              <span className="text-small-label">
+                Readiness Score
               </span>
-              <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.4rem' }}>
-                <span style={{ fontSize: '3.4rem', fontWeight: 900, color: '#ffffff', lineHeight: 1 }}>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.3rem' }}>
+                <span className="metric-large tabular-nums" style={{ fontSize: '36px' }}>
                   {submittedCheckin.readinessScore}
                 </span>
-                <span style={{ fontSize: '1.2rem', fontWeight: 800, color: '#64748b' }}>/100</span>
+                <span className="text-caption" style={{ color: '#64748b' }}>/100</span>
               </div>
             </div>
 
-            {/* Status Indicator Pill */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', backgroundColor: 'rgba(15, 23, 42, 0.7)', padding: '0.75rem 1.25rem', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.06)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', backgroundColor: 'rgba(15, 23, 42, 0.6)', padding: '0.65rem 1rem', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.06)' }}>
               <div style={{
-                width: '12px', height: '12px', borderRadius: '50%',
+                width: '10px', height: '10px', borderRadius: '50%',
                 backgroundColor: submittedCheckin.readinessScore >= 80 ? '#10b981' : submittedCheckin.readinessScore >= 60 ? '#f59e0b' : '#ef4444'
               }} />
-              <span style={{ fontSize: '0.95rem', fontWeight: 800, color: '#ffffff' }}>
-                {submittedCheckin.readinessScore >= 80 ? '🟢 Listo para entrenar al 100%' : submittedCheckin.readinessScore >= 60 ? '🟡 Carga de entrenamiento modulada' : '🔴 Protocolo de recuperación prioritaria'}
+              <span className="text-body" style={{ fontWeight: 500, color: '#ffffff' }}>
+                {submittedCheckin.readinessScore >= 80 ? '🟢 Listo para entrenar al 100%' : submittedCheckin.readinessScore >= 60 ? '🟡 Carga modulada' : '🔴 Protocolo de recuperación prioritaria'}
               </span>
             </div>
           </div>
 
           {/* AI OBSERVATIONS & INSIGHTS */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-            <span style={{ fontSize: '0.82rem', fontWeight: 800, color: '#f59e0b', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              <Sparkles size={16} /> Observaciones Personalizadas de Hoy
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            <span className="text-small-label" style={{ color: '#f59e0b' }}>
+              Observaciones de hoy
             </span>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
               {aiRecoveryData?.insights.map((ins, idx) => (
-                <div key={idx} style={{
-                  backgroundColor: 'rgba(15, 23, 42, 0.5)', padding: '0.85rem 1.1rem', borderRadius: '10px',
-                  fontSize: '0.85rem', color: '#cbd5e1', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.6rem',
-                  borderLeft: '3px solid #f59e0b'
+                <div key={idx} className="text-secondary" style={{
+                  backgroundColor: 'rgba(15, 23, 42, 0.4)', padding: '0.75rem 1rem', borderRadius: '8px',
+                  color: '#cbd5e1', display: 'flex', alignItems: 'center', gap: '0.5rem',
+                  borderLeft: '2px solid #f59e0b'
                 }}>
                   <span style={{ color: '#f59e0b' }}>•</span>
                   {ins}
@@ -813,21 +780,21 @@ export function WellnessCheckin() {
           </div>
 
           {/* DYNAMIC RECOVERY RECOMMENDATIONS */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-            <span style={{ fontSize: '0.82rem', fontWeight: 800, color: '#34d399', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              <CheckCircle2 size={16} color="#34d399" /> Recomendaciones de Recuperación para tu Jornada
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            <span className="text-small-label" style={{ color: '#34d399' }}>
+              Recomendaciones de recuperación
             </span>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
               {aiRecoveryData?.recommendations.map((rec) => (
-                <div key={rec.id} style={{
-                  backgroundColor: rec.category === 'medical' ? 'rgba(239, 68, 68, 0.1)' : rec.category === 'recovery' ? 'rgba(245, 158, 11, 0.1)' : 'rgba(15, 23, 42, 0.5)',
-                  border: `1px solid ${rec.category === 'medical' ? 'rgba(239, 68, 68, 0.3)' : rec.category === 'recovery' ? 'rgba(245, 158, 11, 0.3)' : 'rgba(255, 255, 255, 0.05)'}`,
-                  padding: '0.95rem 1.25rem', borderRadius: '12px', fontSize: '0.88rem', fontWeight: 700,
-                  color: rec.category === 'medical' ? '#f87171' : rec.category === 'recovery' ? '#f59e0b' : '#f1f5f9',
-                  display: 'flex', alignItems: 'center', gap: '0.75rem'
+                <div key={rec.id} className="text-secondary" style={{
+                  backgroundColor: rec.category === 'medical' ? 'rgba(239, 68, 68, 0.08)' : rec.category === 'recovery' ? 'rgba(245, 158, 11, 0.08)' : 'rgba(15, 23, 42, 0.4)',
+                  border: `1px solid ${rec.category === 'medical' ? 'rgba(239, 68, 68, 0.2)' : rec.category === 'recovery' ? 'rgba(245, 158, 11, 0.2)' : 'rgba(255, 255, 255, 0.04)'}`,
+                  padding: '0.85rem 1rem', borderRadius: '8px',
+                  color: rec.category === 'medical' ? '#f87171' : rec.category === 'recovery' ? '#f59e0b' : '#e2e8f0',
+                  display: 'flex', alignItems: 'center', gap: '0.65rem'
                 }}>
-                  <span style={{ fontSize: '1.1rem' }}>
+                  <span style={{ fontSize: '1rem' }}>
                     {rec.category === 'hydration' ? '💧' : rec.category === 'mobility' ? '🧘' : rec.category === 'sleep' ? '💤' : rec.category === 'nutrition' ? '🥗' : rec.category === 'medical' ? '🩺' : '⚡'}
                   </span>
                   {rec.text}
