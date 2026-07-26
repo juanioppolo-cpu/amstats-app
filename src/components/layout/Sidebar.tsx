@@ -59,7 +59,8 @@ export function Sidebar({ modules }: { modules: string[] }) {
             : '3px solid transparent',
           color: isActive ? (accentColor ?? '#60a5fa') : undefined,
           borderRadius: isActive ? '0 8px 8px 0' : '8px',
-          fontWeight: isActive ? 600 : 500,
+          fontWeight: isActive ? 500 : 400,
+          fontSize: '14px'
         })}
       >
         <span className="sidebar-link-icon">

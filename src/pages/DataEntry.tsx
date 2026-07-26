@@ -1,190 +1,151 @@
-import { useState, useEffect } from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { usePermissions } from '@/hooks/usePermissions';
-import { authStore } from '@/store/authStore';
-import { supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
-import { DEFAULT_MOCK_TEMPLATES } from '@/components/forms/mockTemplates';
-import type { FormTemplate } from '@/components/forms/types';
 import {
-  ListChecks,
-  FileScan,
-  Scale,
-  TrendingUp,
-  ScanLine,
+  HeartPulse,
+  Activity,
+  Apple,
+  Dumbbell,
+  UserCheck,
+  Stethoscope,
   Lock,
-  ChevronRight,
-  Gauge,
   PlusCircle,
-  FileSpreadsheet
+  Video,
+  FileSpreadsheet,
+  ArrowRight,
+  TrendingUp,
 } from 'lucide-react';
+import { usePermissions } from '@/hooks/usePermissions';
 
-interface DataCard {
+interface DataEntryCardDef {
   id: string;
-  title: string;
+  name: string;
+  category: string;
   description: string;
   icon: React.ElementType;
-  route?: string;
-  isLocked: boolean;
   color: string;
-  gradient: string;
+  route?: string;
+  lockedRole?: string;
 }
+
+const DATA_ENTRY_CARDS: DataEntryCardDef[] = [
+  {
+    id: 'wellness',
+    name: 'Wellness Diario',
+    category: 'WELLNESS & RECUPERACIÓN',
+    description: 'Cuestionario ultra-rápido (<25s) de predisposición física, sueño, fatiga y zonas afectadas en rojo.',
+    icon: HeartPulse,
+    color: '#f59e0b',
+    route: '/forms/wellness-template-id',
+  },
+  {
+    id: 'secuencias',
+    name: 'Secuencias',
+    category: 'ANÁLISIS DE JUEGO',
+    description: 'Registro táctico de fases, mauls, scrums e importación de planillas XML/CSV de partidos.',
+    icon: FileSpreadsheet,
+    color: '#38bdf8',
+    route: '/forms/secuencias-template-id',
+  },
+  {
+    id: 'antropometria',
+    name: 'Antropometría (ISAK)',
+    category: 'COMPOSICIÓN CORPORAL',
+    description: 'Cálculo automático de 5 componentes (masa grasa, muscular, ósea) y somatotipo trilineal.',
+    icon: Activity,
+    color: '#10b981',
+    route: '/forms/antropometria-template-id',
+  },
+  {
+    id: 'nutricion',
+    name: 'Nutrición & Suplementación',
+    category: 'NUTRICIÓN DEPORTIVA',
+    description: 'Control de ingesta hídrica, calorías diarias, adherencia y plan suplementario.',
+    icon: Apple,
+    color: '#34d399',
+    route: '/forms/nutricion-template-id',
+  },
+  {
+    id: 'gimnasio',
+    name: 'Fuerza & 1RM Gimnasio',
+    category: 'PREPARACIÓN FÍSICA',
+    description: 'Carga de pesos máximos (1RM), potencia en Watt/kg y seguimiento de gimnasio.',
+    icon: Dumbbell,
+    color: '#a78bfa',
+    route: '/forms/fuerza-template-id',
+  },
+  {
+    id: 'campo',
+    name: 'Cargas Físicas & Campo',
+    category: 'GPS & RENDIMIENTO',
+    description: 'Distancia total, métricas de alta intensidad (HSR), aceleraciones y GPS.',
+    icon: TrendingUp,
+    color: '#f43f5e',
+    route: '/forms/campo-template-id',
+  },
+  {
+    id: 'asistencia',
+    name: 'Asistencia al Entrenamiento',
+    category: 'GESTIÓN DE PLANTEL',
+    description: 'Registro de presentismo, ausencias justificadas y turnos de entrenamiento.',
+    icon: UserCheck,
+    color: '#60a5fa',
+    route: '/forms/asistencia-template-id',
+  },
+  {
+    id: 'medico',
+    name: 'Parte Médico & Lesiones',
+    category: 'DEPARTAMENTO MÉDICO',
+    description: 'Reporte clínico de lesiones OSICS, tratamiento kinesiomédico y días de baja.',
+    icon: Stethoscope,
+    color: '#ef4444',
+    route: '/forms/medico-template-id',
+  },
+  {
+    id: 'video-tagging',
+    name: 'Etiquetado de Video',
+    category: 'ANÁLISIS TÁCTICO',
+    description: 'Etiquetado de eventos en video en vivo o post-partido con métricas avanzadas.',
+    icon: Video,
+    color: '#e879f9',
+    route: '/video-tagging',
+  },
+];
 
 export function DataEntry() {
   const navigate = useNavigate();
-  const { canViewModule } = usePermissions();
-  const { user } = authStore();
-  const userRole = user?.role || 'coach';
+  const { isAdmin, isMedical } = usePermissions();
 
-  const [templates, setTemplates] = useState<FormTemplate[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  // Load dynamic templates
-  useEffect(() => {
-    const loadTemplates = async () => {
-      setLoading(true);
-      if (!isSupabaseConfigured) {
-        const stored = localStorage.getItem('mock_form_templates');
-        const list = stored ? JSON.parse(stored) : DEFAULT_MOCK_TEMPLATES;
-        setTemplates(list);
-      } else {
-        try {
-          const { data } = await supabase
-            .from('form_templates')
-            .select('*')
-            .eq('is_active', true);
-          if (data) {
-            setTemplates(data);
-          }
-        } catch (e) {
-          console.error('Error fetching templates:', e);
-        }
-      }
-      setLoading(false);
-    };
-
-    loadTemplates();
-  }, []);
-
-  // Helper to map template fields to visual style
-  const getTemplateStyle = (id: string) => {
-    switch (id) {
-      case 'wellness-template-id':
-        return { icon: Gauge, color: '#10b981', gradient: 'rgba(16,185,129,0.08)' };
-      case 'rpe-template-id':
-        return { icon: Gauge, color: '#ec4899', gradient: 'rgba(236,72,153,0.08)' };
-      case 'strength-template-id':
-        return { icon: TrendingUp, color: '#a78bfa', gradient: 'rgba(167,139,250,0.08)' };
-      case 'medical-template-id':
-        return { icon: FileScan, color: '#f87171', gradient: 'rgba(248,113,113,0.08)' };
-      case 'nutrition-template-id':
-        return { icon: Scale, color: '#f59e0b', gradient: 'rgba(245,158,11,0.08)' };
-      case 'secuencias-template-id':
-        return { icon: FileSpreadsheet, color: '#f59e0b', gradient: 'rgba(245,158,11,0.08)' };
-      default:
-        return { icon: ListChecks, color: '#3b82f6', gradient: 'rgba(59,130,246,0.08)' };
-    }
+  const isRoleAllowed = (lockedRole?: string) => {
+    if (!lockedRole) return true;
+    if (lockedRole === 'physio' && (isMedical || isAdmin)) return true;
+    if (lockedRole === 'owner' && isAdmin) return true;
+    return false;
   };
 
-  // Compile all accessible and locked cards
-  const allCards: DataCard[] = [];
-
-  // 1. Game Sequences Card (Name: "Secuencias")
-  allCards.push({
-    id: 'secuencias-template-id',
-    title: 'Secuencias',
-    description: 'Carga manual e importación de secuencias de mauls, scrums y posesión por tiempo.',
-    icon: FileSpreadsheet,
-    route: '/forms/secuencias-template-id',
-    isLocked: !canViewModule('video-tagging'),
-    color: '#f59e0b',
-    gradient: 'rgba(245,158,11,0.08)',
-  });
-
-  // 2. Attendance
-  allCards.push({
-    id: 'attendance',
-    title: 'Asistencia',
-    description: 'Registrá la asistencia diaria del plantel, ausencias y llegadas tarde.',
-    icon: ListChecks,
-    route: '/forms/attendance',
-    isLocked: !canViewModule('manager'),
-    color: '#3b82f6',
-    gradient: 'rgba(59,130,246,0.08)',
-  });
-
-  // 3. Video Tagging
-  allCards.push({
-    id: 'video-tagging',
-    title: 'Video Tagging',
-    description: 'Etiquetado de jugadas en video, análisis de partido y estadísticas.',
-    icon: ScanLine,
-    route: '/video-tagging',
-    isLocked: !canViewModule('video-tagging'),
-    color: '#38bdf8',
-    gradient: 'rgba(56,189,248,0.08)',
-  });
-
-  // 4. Add dynamic templates
-  templates.forEach(tpl => {
-    if (tpl.id === 'secuencias-template-id') return; // Avoid duplicate card
-    const isOwner = userRole === 'owner';
-    const isAllowed = isOwner || tpl.permissions?.view_roles?.includes(userRole);
-    const style = getTemplateStyle(tpl.id);
-
-    allCards.push({
-      id: tpl.id,
-      title: tpl.name,
-      description: tpl.description || 'Carga dinámica de eventos.',
-      icon: style.icon,
-      route: `/forms/${tpl.id}`,
-      isLocked: !isAllowed,
-      color: style.color,
-      gradient: style.gradient
-    });
-  });
-
-  const accessible = allCards.filter(c => !c.isLocked);
-  const locked = allCards.filter(c => c.isLocked);
-
-  if (loading) {
-    return (
-      <div style={{ color: '#fff', padding: '3rem', textAlign: 'center' }}>
-        Cargando formularios y plantillas del club...
-      </div>
-    );
-  }
+  const accessible = DATA_ENTRY_CARDS.filter((card) => isRoleAllowed(card.lockedRole));
+  const locked = DATA_ENTRY_CARDS.filter((card) => !isRoleAllowed(card.lockedRole));
 
   return (
-    <div style={{ maxWidth: '1200px', margin: '0 auto', paddingBottom: '3rem' }}>
-
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem', maxWidth: '1280px', margin: '0 auto' }}>
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem', flexWrap: 'wrap', gap: '1rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
-          <h1 style={{
-            margin: '0 0 0.5rem',
-            fontSize: '2.25rem',
-            fontWeight: 900,
-            background: 'linear-gradient(to right, #f1f5f9, #94a3b8)',
-            WebkitBackgroundClip: 'text',
-            WebkitTextFillColor: 'transparent',
-            backgroundClip: 'text',
-          }}>
-            Carga de Datos
+          <h1 className="text-h1" style={{ margin: 0 }}>
+            Centro de Carga de Datos
           </h1>
-          <p style={{ margin: 0, color: '#64748b', fontSize: '1rem' }}>
-            Centro unificado para la carga de datos y formularios del club.
+          <p className="text-secondary" style={{ margin: '0.25rem 0 0', color: '#64748b' }}>
+            Seleccioná un módulo operativo para ingresar datos psicofísicos, evaluaciones o partidos.
           </p>
         </div>
-        
-        {/* Create template shortcut for admin staff */}
-        {userRole === 'owner' && (
+
+        {isAdmin && (
           <button
             onClick={() => navigate('/admin')}
             className="btn-primary"
-            style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.6rem 1.5rem' }}
+            style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}
           >
-            <PlusCircle size={16} />
-            Crear Plantilla
+            <PlusCircle size={15} />
+            Crear plantilla
           </button>
         )}
       </div>
@@ -194,8 +155,7 @@ export function DataEntry() {
         <div style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fill, minmax(285px, 1fr))',
-          gap: '1.5rem',
-          marginBottom: locked.length > 0 ? '3.5rem' : 0,
+          gap: '1.25rem',
         }}>
           {accessible.map(card => {
             const Icon = card.icon;
@@ -207,58 +167,51 @@ export function DataEntry() {
                     navigate(card.route);
                   }
                 }}
+                className="card"
                 style={{
-                  background: 'rgba(30, 41, 59, 0.45)',
-                  backdropFilter: 'blur(16px)',
-                  WebkitBackdropFilter: 'blur(16px)',
-                  border: '1px solid rgba(255, 255, 255, 0.06)',
-                  borderRadius: '12px',
-                  padding: '1.75rem 1.5rem',
+                  padding: '1.5rem',
                   cursor: 'pointer',
                   textAlign: 'left',
-                  transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-                  position: 'relative',
-                  overflow: 'hidden',
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
-                  minHeight: '180px',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.borderColor = card.color;
-                  e.currentTarget.style.transform = 'translateY(-2px)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.borderColor = 'rgba(255, 255, 255, 0.06)';
-                  e.currentTarget.style.transform = 'translateY(0)';
+                  minHeight: '170px',
+                  transition: 'all 0.15s ease'
                 }}
               >
                 <div>
                   <div style={{
-                    width: '44px',
-                    height: '44px',
-                    borderRadius: '10px',
-                    background: card.gradient,
-                    border: `1px solid ${card.color}30`,
+                    width: '38px',
+                    height: '38px',
+                    borderRadius: '8px',
+                    backgroundColor: `${card.color}15`,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    color: card.color,
-                    marginBottom: '1.25rem',
+                    marginBottom: '1rem',
                   }}>
-                    <Icon size={22} />
+                    <Icon size={20} color={card.color} />
                   </div>
-                  <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.1rem', fontWeight: 700, color: '#f8fafc' }}>
-                    {card.title}
+                  <span className="text-small-label" style={{ color: card.color }}>
+                    {card.category}
+                  </span>
+                  <h3 className="text-card-title" style={{ margin: '0.25rem 0 0.35rem' }}>
+                    {card.name}
                   </h3>
-                  <p style={{ margin: 0, fontSize: '0.82rem', color: '#94a3b8', lineHeight: 1.5 }}>
+                  <p className="text-secondary" style={{ margin: 0, color: '#94a3b8' }}>
                     {card.description}
                   </p>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', color: card.color, fontSize: '0.8rem', fontWeight: 700, marginTop: '1.5rem' }}>
-                  <span>Completar</span>
-                  <ChevronRight size={14} />
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.35rem',
+                  color: card.color,
+                  marginTop: '1rem'
+                }} className="text-caption">
+                  <span style={{ fontWeight: 500 }}>Ingresar datos</span>
+                  <ArrowRight size={13} />
                 </div>
               </button>
             );
@@ -266,70 +219,60 @@ export function DataEntry() {
         </div>
       )}
 
-      {/* Locked cards */}
+      {/* Locked cards section if any */}
       {locked.length > 0 && (
         <div>
-          <h2 style={{ fontSize: '0.85rem', fontWeight: 700, textTransform: 'uppercase', color: '#64748b', letterSpacing: '0.05em', marginBottom: '1rem' }}>
-            Formularios Restringidos (Requiere Permisos)
-          </h2>
+          <span className="text-small-label" style={{ marginBottom: '1rem', display: 'block', color: '#64748b' }}>
+            Módulos restringidos por tu rol
+          </span>
           <div style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fill, minmax(285px, 1fr))',
-            gap: '1.5rem',
+            gap: '1.25rem',
+            opacity: 0.5,
           }}>
             {locked.map(card => {
               const Icon = card.icon;
               return (
                 <div
                   key={card.id}
+                  className="card"
                   style={{
-                    background: 'rgba(15, 23, 42, 0.2)',
-                    border: '1px dashed rgba(255, 255, 255, 0.08)',
-                    borderRadius: '12px',
-                    padding: '1.75rem 1.5rem',
-                    opacity: 0.6,
-                    position: 'relative',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    justifyContent: 'space-between',
-                    minHeight: '180px',
+                    padding: '1.5rem',
+                    textAlign: 'left',
+                    minHeight: '170px',
                   }}
                 >
-                  <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
-                      <div style={{
-                        width: '44px',
-                        height: '44px',
-                        borderRadius: '10px',
-                        background: 'rgba(255, 255, 255, 0.03)',
-                        border: '1px solid rgba(255, 255, 255, 0.05)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        color: '#64748b',
-                      }}>
-                        <Icon size={22} />
-                      </div>
-                      <Lock size={16} color="#64748b" />
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                    <div style={{
+                      width: '38px',
+                      height: '38px',
+                      borderRadius: '8px',
+                      backgroundColor: 'rgba(255,255,255,0.05)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      marginBottom: '1rem',
+                    }}>
+                      <Icon size={20} color="#64748b" />
                     </div>
-                    <h3 style={{ margin: '0 0 0.5rem', fontSize: '1.1rem', fontWeight: 700, color: '#94a3b8' }}>
-                      {card.title}
-                    </h3>
-                    <p style={{ margin: 0, fontSize: '0.82rem', color: '#64748b', lineHeight: 1.5 }}>
-                      {card.description}
-                    </p>
+                    <Lock size={16} color="#64748b" />
                   </div>
-
-                  <div style={{ fontSize: '0.75rem', color: '#64748b', fontStyle: 'italic', marginTop: '1.5rem' }}>
-                    Acceso exclusivo para rol correspondiente
-                  </div>
+                  <span className="text-small-label">
+                    {card.category}
+                  </span>
+                  <h3 className="text-card-title" style={{ margin: '0.25rem 0 0.35rem', color: '#94a3b8' }}>
+                    {card.name}
+                  </h3>
+                  <p className="text-secondary" style={{ margin: 0, color: '#64748b' }}>
+                    {card.description}
+                  </p>
                 </div>
               );
             })}
           </div>
         </div>
       )}
-
     </div>
   );
 }
