@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/modules/auth/useAuth';
 import { can } from '@/modules/authorization/capabilities';
@@ -25,18 +25,19 @@ export function OrganizationSettingsPage() {
 
 interface OrganizationSettingsFormProps { organization: OrganizationSummary; onSubmit(organization: Pick<OrganizationSummary, 'id' | 'name' | 'slug'>): Promise<unknown>; }
 
-function OrganizationSettingsForm({ organization, onSubmit }: OrganizationSettingsFormProps) {
+export function OrganizationSettingsForm({ organization, onSubmit }: OrganizationSettingsFormProps) {
   const [name, setName] = useState(organization.name);
   const [slug, setSlug] = useState(organization.slug);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitting = useRef(false);
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    if (isSubmitting) return;
+    if (submitting.current) return;
     const nextName = name.trim(); const nextSlug = slug.trim();
     if (!nextName || !nextSlug) { setError('El nombre y el identificador son obligatorios.'); return; }
-    setError(null); setIsSubmitting(true);
-    try { await onSubmit({ id: organization.id, name: nextName, slug: nextSlug }); } catch { setError('No pudimos guardar la organización. Intentá nuevamente.'); } finally { setIsSubmitting(false); }
+    setError(null); submitting.current = true; setIsSubmitting(true);
+    try { await onSubmit({ id: organization.id, name: nextName, slug: nextSlug }); } catch { setError('No pudimos guardar la organización. Intentá nuevamente.'); } finally { submitting.current = false; setIsSubmitting(false); }
   }
-  return <section aria-labelledby="organization-settings-heading"><h1 id="organization-settings-heading">Configuración de la organización</h1><form onSubmit={handleSubmit} noValidate><label htmlFor="organization-name">Nombre</label><input id="organization-name" value={name} onChange={(event) => setName(event.target.value)} /><label htmlFor="organization-slug">Identificador</label><input id="organization-slug" value={slug} onChange={(event) => setSlug(event.target.value)} />{error && <p role="alert">{error}</p>}<button type="submit" disabled={isSubmitting}>{isSubmitting ? 'Guardando…' : 'Guardar cambios'}</button></form></section>;
+  return <section aria-labelledby="organization-settings-heading"><h1 id="organization-settings-heading">Configuración de la organización</h1><form onSubmit={handleSubmit} noValidate><fieldset disabled={isSubmitting}><label htmlFor="organization-name">Nombre</label><input id="organization-name" value={name} onChange={(event) => setName(event.target.value)} /><label htmlFor="organization-slug">Identificador</label><input id="organization-slug" value={slug} onChange={(event) => setSlug(event.target.value)} /><button type="submit" disabled={isSubmitting}>{isSubmitting ? 'Guardando…' : 'Guardar cambios'}</button></fieldset>{error && <p role="alert">{error}</p>}</form></section>;
 }

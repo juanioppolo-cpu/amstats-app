@@ -68,6 +68,7 @@ export function PlayerEditor({ organizationId, player, onSubmit }: PlayerEditorP
 
   return (
     <form onSubmit={handleSubmit} noValidate>
+      <fieldset disabled={isSubmitting}>
       <div>
         <label htmlFor="player-full-name">Nombre completo</label>
         <input
@@ -118,10 +119,11 @@ export function PlayerEditor({ organizationId, player, onSubmit }: PlayerEditorP
         />
         {errors.position && <p id="player-position-error" role="alert">{errors.position}</p>}
       </div>
-      {submitError && <p role="alert">{submitError}</p>}
       <button type="submit" disabled={isSubmitting}>
         {isSubmitting ? 'Guardando atleta…' : 'Guardar atleta'}
       </button>
+      </fieldset>
+      {submitError && <p role="alert">{submitError}</p>}
     </form>
   );
 }

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TeamEditor } from './TeamEditor';
@@ -46,5 +46,20 @@ describe('TeamEditor', () => {
 
     expect(screen.getByText('El nombre debe tener entre 1 y 120 caracteres.')).toBeInTheDocument();
     expect(screen.getByText('La categoría puede tener hasta 80 caracteres.')).toBeInTheDocument();
+  });
+
+  it('locks all controls and ignores same-tick duplicate submits while saving', async () => {
+    let resolveSave!: () => void;
+    const onSubmit = vi.fn(() => new Promise<void>((resolve) => { resolveSave = resolve; }));
+    const { container } = render(<TeamEditor organizationId="org-1" onSubmit={onSubmit} />);
+    fireEvent.change(screen.getByLabelText('Nombre del equipo'), { target: { value: 'Primera' } });
+    fireEvent.submit(container.querySelector('form')!);
+    fireEvent.submit(container.querySelector('form')!);
+
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText('Nombre del equipo')).toBeDisabled();
+    expect(screen.getByLabelText('Deporte')).toBeDisabled();
+    resolveSave();
+    await waitFor(() => expect(screen.getByLabelText('Nombre del equipo')).not.toBeDisabled());
   });
 });

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import type { Team } from '../roster.types';
 
 export type TeamEditorInput = Omit<Team, 'id' | 'active'>;
@@ -15,10 +15,11 @@ export function TeamEditor({ organizationId, onSubmit }: TeamEditorProps) {
   const [errors, setErrors] = useState<Partial<Record<'name' | 'sport' | 'category', string>>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitting = useRef(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    if (isSubmitting) return;
+    if (submitting.current) return;
     const trimmedName = name.trim();
     const trimmedCategory = category.trim();
     const nextErrors: Partial<Record<'name' | 'sport' | 'category', string>> = {};
@@ -42,6 +43,7 @@ export function TeamEditor({ organizationId, onSubmit }: TeamEditorProps) {
       category: trimmedCategory || null,
     };
 
+    submitting.current = true;
     setIsSubmitting(true);
     try {
       await onSubmit(input);
@@ -50,12 +52,14 @@ export function TeamEditor({ organizationId, onSubmit }: TeamEditorProps) {
     } catch {
       setSubmitError('No pudimos guardar el equipo. Intentá nuevamente.');
     } finally {
+      submitting.current = false;
       setIsSubmitting(false);
     }
   }
 
   return (
     <form onSubmit={handleSubmit} noValidate>
+      <fieldset disabled={isSubmitting}>
       <div>
         <label htmlFor="team-name">Nombre del equipo</label>
         <input id="team-name" value={name} onChange={(event) => setName(event.target.value)} aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? 'team-name-error' : undefined} />
@@ -74,8 +78,9 @@ export function TeamEditor({ organizationId, onSubmit }: TeamEditorProps) {
         <input id="team-category" value={category} onChange={(event) => setCategory(event.target.value)} aria-invalid={Boolean(errors.category)} aria-describedby={errors.category ? 'team-category-error' : undefined} />
         {errors.category && <p id="team-category-error" role="alert">{errors.category}</p>}
       </div>
-      {submitError && <p role="alert">{submitError}</p>}
       <button type="submit" disabled={isSubmitting}>{isSubmitting ? 'Guardando equipo…' : 'Guardar equipo'}</button>
+      </fieldset>
+      {submitError && <p role="alert">{submitError}</p>}
     </form>
   );
 }

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PlayerEditor } from './PlayerEditor';
@@ -56,7 +56,10 @@ describe('PlayerEditor', () => {
     await user.click(screen.getByRole('button', { name: 'Guardando atleta…' }));
 
     expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText('Nombre completo')).toBeDisabled();
+    expect(screen.getByLabelText('Deporte')).toBeDisabled();
     resolveSubmit();
+    await waitFor(() => expect(screen.getByLabelText('Nombre completo')).not.toBeDisabled());
   });
 
   it('uses local calendar dates for leap-day validation and the max date', () => {

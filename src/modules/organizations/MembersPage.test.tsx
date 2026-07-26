@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthContext, type AuthContextValue } from '@/modules/auth/authContext';
 import { MembersPage } from './MembersPage';
 
@@ -9,6 +9,8 @@ vi.mock('@/shared/api/supabase', () => ({ getSupabaseBrowserClient: () => ({ fro
 vi.mock('./invitationRepository', () => ({
   createInvitationRepository: () => ({ listAdminMembers: stubs.listAdminMembers, inviteMember: vi.fn(), setMembershipRoles: vi.fn() }),
 }));
+
+afterEach(cleanup);
 
 function authValue(roles: ('owner' | 'coach')[]): AuthContextValue {
   return {
@@ -27,6 +29,8 @@ describe('MembersPage cache isolation', () => {
 
     await screen.findByText('Admin member');
     expect(document.body).toHaveTextContent('private@example.com');
+    expect(screen.getByRole('group', { name: 'Roles de Admin member' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Guardar roles de Admin member' })).toBeInTheDocument();
     rerender(<QueryClientProvider client={queryClient}><AuthContext.Provider value={authValue(['coach'])}><MembersPage /></AuthContext.Provider></QueryClientProvider>);
 
     expect(document.body).not.toHaveTextContent('private@example.com');

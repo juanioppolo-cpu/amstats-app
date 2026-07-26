@@ -88,7 +88,7 @@ export function MembersPage() {
       )}
       <h2>Directorio</h2>
       {membersLoading ? <p>Cargando miembros…</p> : membersError ? <p role="alert">No pudimos cargar los miembros.</p> : isOwner ? (
-        !adminQuery.data?.length ? <p>No hay miembros para mostrar.</p> : <ul>{adminQuery.data.map((member) => <li key={member.membershipId}><strong>{member.displayName}</strong> — {member.email} ({member.status}) <RoleEditor roles={member.roles} onSave={(nextRoles) => void updateRoles.mutateAsync({ organizationId, membershipId: member.membershipId, nextRoles: [...nextRoles] }).catch(() => setActionError('No pudimos actualizar los roles. Intentá nuevamente.'))} disabled={updateRoles.isPending} /></li>)}</ul>
+        !adminQuery.data?.length ? <p>No hay miembros para mostrar.</p> : <ul>{adminQuery.data.map((member) => <li key={member.membershipId}><strong>{member.displayName}</strong> — {member.email} ({member.status}) <RoleEditor memberId={member.membershipId} memberName={member.displayName} roles={member.roles} onSave={(nextRoles) => void updateRoles.mutateAsync({ organizationId, membershipId: member.membershipId, nextRoles: [...nextRoles] }).catch(() => setActionError('No pudimos actualizar los roles. Intentá nuevamente.'))} disabled={updateRoles.isPending} /></li>)}</ul>
       ) : (
         !directoryQuery.data?.length ? <p>No hay miembros para mostrar.</p> : <ul>{directoryQuery.data.map((member) => <li key={member.user_id}><strong>{member.display_name ?? 'Miembro'}</strong> — {(member.active_roles ?? []).join(', ') || 'sin rol'}{member.team_names?.length ? ` · ${member.team_names.join(', ')}` : ''}</li>)}</ul>
       )}
@@ -96,9 +96,10 @@ export function MembersPage() {
   );
 }
 
-interface RoleEditorProps { roles: readonly OrganizationRole[]; onSave(roles: OrganizationRole[]): void; disabled: boolean; }
+interface RoleEditorProps { memberId: string; memberName: string; roles: readonly OrganizationRole[]; onSave(roles: OrganizationRole[]): void; disabled: boolean; }
 
-function RoleEditor({ roles, onSave, disabled }: RoleEditorProps) {
+function RoleEditor({ memberId, memberName, roles, onSave, disabled }: RoleEditorProps) {
   const [selected, setSelected] = useState<OrganizationRole[]>([...roles]);
-  return <fieldset><legend>Roles de miembro</legend>{availableRoles.map((role) => <label key={role}><input type="checkbox" checked={selected.includes(role)} disabled={disabled} onChange={() => setSelected((current) => current.includes(role) ? current.filter((item) => item !== role) : [...current, role])} /> {role}</label>)}<button type="button" disabled={disabled || selected.length === 0} onClick={() => onSave(selected)}>Guardar roles</button></fieldset>;
+  const legendId = `member-roles-${memberId}`;
+  return <fieldset aria-labelledby={legendId}><legend id={legendId}>Roles de {memberName}</legend>{availableRoles.map((role) => <label key={role}><input type="checkbox" checked={selected.includes(role)} disabled={disabled} onChange={() => setSelected((current) => current.includes(role) ? current.filter((item) => item !== role) : [...current, role])} /> {role}</label>)}<button type="button" disabled={disabled || selected.length === 0} onClick={() => onSave(selected)}>Guardar roles de {memberName}</button></fieldset>;
 }
