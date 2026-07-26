@@ -11,7 +11,8 @@
     "dev:demo": "vite --mode demo",
     "build": "tsc -b && vite build",
     "build:demo": "tsc -b && vite build --mode demo",
-    "lint": "eslint .",
+    "lint": "eslint --no-error-on-unmatched-pattern src/App.tsx src/main.tsx src/app src/config src/modules src/shared scripts vitest.config.ts playwright.config.ts",
+    "lint:legacy": "eslint src/pages src/components src/hooks src/lib src/store src/api",
     "preview": "vite preview",
     "typecheck": "tsc -b --pretty false",
     "typecheck:edge": "tsc -p tsconfig.edge.json --pretty false",
@@ -27,8 +28,6 @@
     "@mjcdev/react-body-highlighter": "^0.0.4",
     "@supabase/supabase-js": "^2.110.0",
     "@tanstack/react-query": "^5.100.9",
-    "axios": "^1.18.1",
-    "firebase": "^12.15.0",
     "lucide-react": "^1.14.0",
     "papaparse": "^5.5.4",
     "react": "^19.2.5",
@@ -36,7 +35,6 @@
     "react-router-dom": "^7.18.1",
     "recharts": "^3.8.1",
     "sonner": "^2.0.7",
-    "xlsx": "^0.18.5",
     "zustand": "^5.0.12"
   },
   "devDependencies": {
@@ -51,9 +49,11 @@
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.1",
     "@vitest/coverage-v8": "^4.1.10",
+    "axios": "^1.18.1",
     "eslint": "^10.2.1",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.2",
+    "firebase": "^12.15.0",
     "globals": "^17.5.0",
     "jsdom": "^29.1.1",
     "supabase": "^2.109.1",
@@ -61,7 +61,8 @@
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.58.2",
     "vite": "^8.1.5",
-    "vitest": "^4.1.10"
+    "vitest": "^4.1.10",
+    "xlsx": "^0.18.5"
   },
   "allowScripts": {
     "@firebase/util@1.15.1": true,
