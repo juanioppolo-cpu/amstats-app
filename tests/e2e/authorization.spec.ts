@@ -72,3 +72,31 @@ test.describe('organization isolation', () => {
     expect(result.body).not.toContain('Player One Local');
   });
 });
+
+test.describe('unaffiliated user authorization', () => {
+  test.use({ storageState: 'playwright/.auth/unaffiliated.json' });
+
+  test('authenticated user without a membership stays on the pending page', async ({
+    page,
+  }) => {
+    await page.goto('/admin/members');
+
+    await expect(page).toHaveURL(/\/membership-pending$/);
+    await expect(
+      page.getByRole('heading', { name: 'Membership pending' }),
+    ).toBeVisible();
+  });
+});
+
+test.describe('suspended member authorization', () => {
+  test.use({ storageState: 'playwright/.auth/suspended.json' });
+
+  test('suspended member cannot reopen a protected route', async ({ page }) => {
+    await page.goto('/roster');
+
+    await expect(page).toHaveURL(/\/membership-pending$/);
+    await expect(
+      page.getByRole('heading', { name: 'Membership pending' }),
+    ).toBeVisible();
+  });
+});

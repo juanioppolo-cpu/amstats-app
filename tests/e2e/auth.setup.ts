@@ -5,10 +5,24 @@ const authDirectory = 'playwright/.auth';
 const password = 'Local-Test-Only-2026!';
 
 const accounts = [
-  { name: 'owner', email: 'owner@example.test' },
-  { name: 'coach', email: 'coach@example.test' },
-  { name: 'player', email: 'player@example.test' },
-  { name: 'second-owner', email: 'second-owner@example.test' },
+  { name: 'owner', email: 'owner@example.test', membership: 'active' },
+  { name: 'coach', email: 'coach@example.test', membership: 'active' },
+  { name: 'player', email: 'player@example.test', membership: 'active' },
+  {
+    name: 'second-owner',
+    email: 'second-owner@example.test',
+    membership: 'active',
+  },
+  {
+    name: 'unaffiliated',
+    email: 'unaffiliated@example.test',
+    membership: 'pending',
+  },
+  {
+    name: 'suspended',
+    email: 'suspended@example.test',
+    membership: 'pending',
+  },
 ] as const;
 
 setup.beforeAll(async () => {
@@ -27,8 +41,15 @@ for (const account of accounts) {
     // local-only "JWT issued at future" response without weakening assertions.
     await page.waitForTimeout(1_100);
     await page.goto('/');
-    await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByRole('heading', { name: 'AMS' })).toBeVisible();
+    if (account.membership === 'active') {
+      await expect(page).toHaveURL(/\/$/);
+      await expect(page.getByRole('heading', { name: 'AMS' })).toBeVisible();
+    } else {
+      await expect(page).toHaveURL(/\/membership-pending$/);
+      await expect(
+        page.getByRole('heading', { name: 'Membership pending' }),
+      ).toBeVisible();
+    }
     await page.context().storageState({
       path: `${authDirectory}/${account.name}.json`,
     });
