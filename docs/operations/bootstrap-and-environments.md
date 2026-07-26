@@ -214,18 +214,29 @@ pilot approval.
 
 Revocation is an access suspension, not a user or athlete deletion. An active
 owner must authorize the request in a tracked ticket; a database operator then
-executes it. Record the requesting owner's user ID, the operator's internal
-identity, and the ticket ID as three separate facts. The SQL operation is not
-performed through the owner's authenticated session, so the audit
-`actor_user_id` is deliberately `NULL`; metadata preserves who requested and
-who executed the operation without falsely attributing it to an application
-actor.
+executes it while signed in with an individually assigned operator account;
+shared database or Dashboard accounts are prohibited. Before execution, a
+reviewer must verify the named operator account in the Supabase/platform audit
+log or approved change-management system, cross-check that identity with the
+ticket assignment, and confirm that the ticket separately records the
+requesting owner, organization, target membership, and authorization.
+
+Record the requesting owner's user ID, the operator identifier, and the ticket
+ID as three separate facts. The SQL operation is not performed through the
+owner's authenticated session, so the application audit `actor_user_id` is
+deliberately `NULL`; metadata records the supplied requester and operator
+identifiers without falsely attributing the database operation to an
+application actor.
 
 Replace all five placeholders below. The transaction validates the active
-organization, requesting owner, target membership, operator identity, and
-ticket. It locks the organization row before counting owners; the application
-role-management RPC takes the same lock, so concurrent owner changes serialize
-before the last-owner check.
+organization and target membership, verifies that the supplied requester ID
+currently belongs to an active owner, and requires non-placeholder operator and
+ticket identifiers. It does **not** authenticate the operator, prove that the
+requester authorized the change, or validate the ticket against an external
+system; those controls are the required checks immediately before and after
+execution. The transaction locks the organization row before counting owners;
+the application role-management RPC takes the same lock, so concurrent owner
+changes serialize before the last-owner check.
 
 ```sql
 begin;
@@ -349,12 +360,24 @@ $$;
 commit;
 ```
 
-Verify that the membership is `suspended`, the audit row has a `NULL` actor and
-the three separate metadata fields, and the user can no longer open a protected
-route with the existing session. Attach only redacted evidence to the ticket.
+After execution, a reviewer other than the operator must:
+
+1. Verify that the membership is `suspended`, the application audit row has a
+   `NULL` actor and the three separate metadata fields, and the user can no
+   longer open a protected route with the existing session.
+2. Verify the actual executing account and UTC execution time against the
+   Supabase/platform audit log or approved change-management record.
+3. Cross-check the authenticated account with `operator_identity`, and match
+   `authorization_ticket`, `requested_by_user_id`, organization, target, and
+   outcome to the approved ticket.
+4. Attach redacted evidence of both the platform/change record and application
+   audit row to the ticket. Do not include tokens, connection details, project
+   refs, email addresses, or unneeded personal identifiers.
+
 If the transaction raises an exception, issue `rollback;` before leaving the
-SQL Editor. If a post-commit access check fails, treat it as an authorization
-incident and escalate; do not delete the membership or Auth user.
+SQL Editor. If any identity, authorization, audit, or post-commit access check
+does not match, treat it as an authorization incident and escalate; do not
+delete the membership or Auth user.
 
 ## Tracked dependency exception: demo-only XLSX parser
 
