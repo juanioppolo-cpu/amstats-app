@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
+import { supabase, isSupabaseConfigured } from '@/legacy/lib/supabaseClient';
 import { toast } from 'sonner';
 import { Palette, Save, Image, Eye } from 'lucide-react';
 

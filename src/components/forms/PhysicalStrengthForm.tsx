@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
+import { supabase, isSupabaseConfigured } from '@/legacy/lib/supabaseClient';
 import { CSVImporterModal } from '@/components/shared/CSVImporterModal';
 import { toast } from 'sonner';
 

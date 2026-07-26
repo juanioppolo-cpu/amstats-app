@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router';
-import { supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
+import { supabase, isSupabaseConfigured } from '@/legacy/lib/supabaseClient';
 import { DEFAULT_MOCK_DASHBOARDS, DEFAULT_MOCK_WIDGETS } from '@/components/dashboards/mockDashboards';
 import { DEFAULT_MOCK_TEMPLATES } from '@/components/forms/mockTemplates';
 import type { CustomDashboard, DashboardWidget } from '@/components/dashboards/customTypes';

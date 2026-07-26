@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useSearchParams, useOutletContext } from 'react-router';
-import { supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
+import { supabase, isSupabaseConfigured } from '@/legacy/lib/supabaseClient';
 import {
   ResponsiveContainer,
   BarChart,

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router';
-import { authStore } from '@/store/authStore';
+import { authStore } from '@/legacy/store/authStore';
 
 export function Login() {
   const { login, isAuthenticated } = authStore();

@@ -1,10 +1,10 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Outlet, Navigate, useNavigate, useLocation } from 'react-router';
-import { supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
+import { supabase, isSupabaseConfigured } from '@/legacy/lib/supabaseClient';
 import { DEFAULT_MOCK_TEMPLATES } from '@/components/forms/mockTemplates';
 import type { FormTemplate, FormResponse } from '@/components/forms/types';
 import { DEFAULT_BG_IMAGE } from '@/components/admin/BrandingManager';
-import { authStore } from '@/store/authStore';
+import { authStore } from '@/legacy/store/authStore';
 import { toast } from 'sonner';
 import {
   Search,

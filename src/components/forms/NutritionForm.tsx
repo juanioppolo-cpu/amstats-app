@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { apiClient } from '@/api/client';
-import { supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
+import { apiClient } from '@/legacy/api/client';
+import { supabase, isSupabaseConfigured } from '@/legacy/lib/supabaseClient';
 import { calculateBodyComposition, calculateSomatotype, calculateEnergy } from '@/lib/calculations';
 import { CSVImporterModal } from '@/components/shared/CSVImporterModal';
 import { toast } from 'sonner';

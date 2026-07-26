@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { authStore } from '@/store/authStore';
-import { supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
+import { authStore } from '@/legacy/store/authStore';
+import { supabase, isSupabaseConfigured } from '@/legacy/lib/supabaseClient';
 
 export interface Team {
   id: string;

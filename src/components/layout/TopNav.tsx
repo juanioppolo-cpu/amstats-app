@@ -1,6 +1,6 @@
 import React from 'react';
-import { authStore } from '@/store/authStore';
-import { isSupabaseConfigured } from '@/lib/supabaseClient';
+import { authStore } from '@/legacy/store/authStore';
+import { isSupabaseConfigured } from '@/legacy/lib/supabaseClient';
 import { Shield } from 'lucide-react';
 
 export function TopNav() {

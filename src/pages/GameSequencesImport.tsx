@@ -2,7 +2,7 @@ import { useState, useRef, useMemo } from 'react';
 import { useNavigate, useOutletContext } from 'react-router';
 import Papa from 'papaparse';
 import * as XLSX from 'xlsx';
-import { supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
+import { supabase, isSupabaseConfigured } from '@/legacy/lib/supabaseClient';
 import { toast } from 'sonner';
 import {
   Upload,

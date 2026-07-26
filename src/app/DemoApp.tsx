@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router';
 import { Suspense, lazy, useEffect } from 'react';
-import { authStore } from '@/store/authStore';
+import { authStore } from '@/legacy/store/authStore';
 
 import { AppShell } from '@/components/layout/AppShell';
 import { Login } from '@/pages/Login';

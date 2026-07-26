@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { apiClient } from '@/api/client';
+import { apiClient } from '@/legacy/api/client';
 import { usePermissions } from '@/hooks/usePermissions';
-import { supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
+import { supabase, isSupabaseConfigured } from '@/legacy/lib/supabaseClient';
 import { CSVImporterModal } from '@/components/shared/CSVImporterModal';
 import { DEFAULT_MOCK_TEMPLATES, INITIAL_MOCK_RESPONSES } from './mockTemplates';
 import type { FormTemplate, FormResponse } from './types';

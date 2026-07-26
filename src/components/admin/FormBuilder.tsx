@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
+import { supabase, isSupabaseConfigured } from '@/legacy/lib/supabaseClient';
 import { DEFAULT_MOCK_TEMPLATES } from '@/components/forms/mockTemplates';
 import type { FormTemplate, FormFieldDefinition } from '@/components/forms/types';
 import { evaluateFormula, validateFormula } from '@/lib/calculations/formulaEvaluator';

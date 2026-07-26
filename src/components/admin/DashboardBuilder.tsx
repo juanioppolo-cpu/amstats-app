@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
+import { supabase, isSupabaseConfigured } from '@/legacy/lib/supabaseClient';
 import { DEFAULT_MOCK_TEMPLATES } from '@/components/forms/mockTemplates';
 import { DEFAULT_MOCK_DASHBOARDS, DEFAULT_MOCK_WIDGETS } from '@/components/dashboards/mockDashboards';
 import type { FormTemplate } from '@/components/forms/types';

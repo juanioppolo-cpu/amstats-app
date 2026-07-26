@@ -10,7 +10,7 @@ import {
   LineChart, Line, CartesianGrid, PieChart, Pie, Cell
 } from 'recharts';
 import { getGenerativeModel } from 'firebase/ai';
-import { aiInstance, isFirebaseConfigured } from '@/lib/firebaseClient';
+import { aiInstance, isFirebaseConfigured } from '@/legacy/lib/firebaseClient';
 import { toast } from 'sonner';
 
 // ─── Types ───────────────────────────────────────────────────────────────────

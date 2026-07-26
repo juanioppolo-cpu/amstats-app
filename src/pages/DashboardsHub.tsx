@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import { usePermissions } from '@/hooks/usePermissions';
-import { supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
+import { supabase, isSupabaseConfigured } from '@/legacy/lib/supabaseClient';
 import { DEFAULT_MOCK_DASHBOARDS } from '@/components/dashboards/mockDashboards';
 import type { CustomDashboard } from '@/components/dashboards/customTypes';
 import {

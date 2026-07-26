@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { authStore } from '@/store/authStore';
-import { supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
+import { authStore } from '@/legacy/store/authStore';
+import { supabase, isSupabaseConfigured } from '@/legacy/lib/supabaseClient';
 import { X, FileSpreadsheet, ChevronRight, Check, Upload, AlertCircle, Download } from 'lucide-react';
 import { toast } from 'sonner';
 

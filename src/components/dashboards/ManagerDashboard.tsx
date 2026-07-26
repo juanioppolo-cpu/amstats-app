@@ -5,7 +5,7 @@ import { useDivisionScope } from '@/hooks/useDivisionScope';
 import { KPICard } from '@/components/shared/KPICard';
 import { AthleteAvatar } from '@/components/shared/AthleteAvatar';
 import { calculatePlayerAvailability } from '@/lib/calculations/availability';
-import { supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
+import { supabase, isSupabaseConfigured } from '@/legacy/lib/supabaseClient';
 import { ShieldCheck, ShieldAlert, ArrowUpRight } from 'lucide-react';
 
 export function ManagerDashboard() {

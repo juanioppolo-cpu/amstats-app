@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { authStore } from '@/store/authStore';
+import { authStore } from '@/legacy/store/authStore';
 
 export interface PermissionRules {
   read: boolean;

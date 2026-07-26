@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router';
 import { usePermissions } from '@/hooks/usePermissions';
-import { authStore } from '@/store/authStore';
-import { supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
+import { authStore } from '@/legacy/store/authStore';
+import { supabase, isSupabaseConfigured } from '@/legacy/lib/supabaseClient';
 import { DEFAULT_MOCK_TEMPLATES } from '@/components/forms/mockTemplates';
 import type { FormTemplate } from '@/components/forms/types';
 import {
