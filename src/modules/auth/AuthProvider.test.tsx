@@ -26,15 +26,19 @@ function user(id: string): User {
 
 function createClient(options: {
   getUser: () => Promise<{ data: { user: User | null }; error: Error | null }>;
-  onAuthStateChange?: (notifySignedIn: () => void) => void;
+  onAuthStateChange?: (notifySignedIn: (userId?: string) => void) => void;
   signInWithPassword?: () => Promise<{ error: Error | null }>;
   signOut?: () => Promise<{ error: Error | null }>;
 }) {
   return {
     auth: {
       getUser: options.getUser,
-      onAuthStateChange: (callback: (event: string) => void) => {
-        options.onAuthStateChange?.(() => callback('SIGNED_IN'));
+      onAuthStateChange: (
+        callback: (event: string, session: { user: User } | null) => void,
+      ) => {
+        options.onAuthStateChange?.((userId = 'user-a') =>
+          callback('SIGNED_IN', { user: user(userId) }),
+        );
         return {
           data: { subscription: { unsubscribe: vi.fn() } },
         };
@@ -63,6 +67,53 @@ afterEach(() => {
 });
 
 describe('AuthProvider', () => {
+  it('ignores a repeated signed-in event for the active user', async () => {
+    vi.useFakeTimers();
+    let notifySignedIn: (userId?: string) => void = () => {};
+    const getActiveMemberships = vi.fn(async () => [
+      {
+        id: 'membership-a',
+        organizationId: 'org-a',
+        organizationName: 'Org A',
+        roles: ['owner'] as const,
+      },
+    ]);
+    const client = createClient({
+      getUser: async () => ({
+        data: { user: user('user-a') },
+        error: null,
+      }),
+      onAuthStateChange: (notify) => {
+        notifySignedIn = notify;
+      },
+    });
+    const queryClient = new QueryClient();
+
+    const view = render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider
+          client={client}
+          gateway={createGateway(getActiveMemberships)}
+        >
+          <Harness onValue={() => {}} />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+    expect(getActiveMemberships).toHaveBeenCalledTimes(1);
+
+    await act(async () => {
+      notifySignedIn('user-a');
+      await vi.runAllTimersAsync();
+    });
+
+    expect(getActiveMemberships).toHaveBeenCalledTimes(1);
+    view.unmount();
+  });
+
   it('serializes sign-in reloads and retries one transient session bootstrap failure', async () => {
     vi.useFakeTimers();
     let notifySignedIn = () => {};

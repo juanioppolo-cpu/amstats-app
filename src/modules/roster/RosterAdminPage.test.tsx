@@ -27,9 +27,11 @@ describe('RosterAdminPage mutation snapshots', () => {
     stubs.assignPlayer.mockReturnValue(new Promise<void>((resolve) => { resolveAssignment = resolve; }));
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
-    const { rerender } = render(<QueryClientProvider client={queryClient}><AuthContext.Provider value={authValue('org-1')}><RosterAdminPage /></AuthContext.Provider></QueryClientProvider>);
+    const { container, rerender } = render(<QueryClientProvider client={queryClient}><AuthContext.Provider value={authValue('org-1')}><RosterAdminPage /></AuthContext.Provider></QueryClientProvider>);
 
     await screen.findByRole('option', { name: 'Player A' });
+    expect(container.querySelector('.workspace-page')).toBeInTheDocument();
+    expect(container.querySelector('.workspace-card')).toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Atleta'), 'player-a');
     await user.selectOptions(screen.getByLabelText('Equipo'), 'team-a');
     await user.click(screen.getByRole('button', { name: 'Asignar atleta' }));

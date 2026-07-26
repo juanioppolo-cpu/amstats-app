@@ -58,29 +58,31 @@ export function TeamEditor({ organizationId, onSubmit }: TeamEditorProps) {
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate>
-      <fieldset disabled={isSubmitting}>
-      <div>
+    <form className="workspace-form" onSubmit={handleSubmit} noValidate>
+      <fieldset className="workspace-grid" disabled={isSubmitting}>
+      <div className="workspace-field workspace-grid__wide">
         <label htmlFor="team-name">Nombre del equipo</label>
         <input id="team-name" value={name} onChange={(event) => setName(event.target.value)} aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? 'team-name-error' : undefined} />
-        {errors.name && <p id="team-name-error" role="alert">{errors.name}</p>}
+        {errors.name && <p className="workspace-field__error" id="team-name-error" role="alert">{errors.name}</p>}
       </div>
-      <div>
+      <div className="workspace-field">
         <label htmlFor="team-sport">Deporte</label>
         <select id="team-sport" value={sport} onChange={(event) => setSport(event.target.value)} aria-invalid={Boolean(errors.sport)} aria-describedby={errors.sport ? 'team-sport-error' : undefined}>
           <option value="rugby">Rugby</option>
           <option value="hockey">Hockey</option>
         </select>
-        {errors.sport && <p id="team-sport-error" role="alert">{errors.sport}</p>}
+        {errors.sport && <p className="workspace-field__error" id="team-sport-error" role="alert">{errors.sport}</p>}
       </div>
-      <div>
+      <div className="workspace-field">
         <label htmlFor="team-category">Categoría</label>
         <input id="team-category" value={category} onChange={(event) => setCategory(event.target.value)} aria-invalid={Boolean(errors.category)} aria-describedby={errors.category ? 'team-category-error' : undefined} />
-        {errors.category && <p id="team-category-error" role="alert">{errors.category}</p>}
+        {errors.category && <p className="workspace-field__error" id="team-category-error" role="alert">{errors.category}</p>}
       </div>
-      <button type="submit" disabled={isSubmitting}>{isSubmitting ? 'Guardando equipo…' : 'Guardar equipo'}</button>
+      <div className="workspace-actions workspace-grid__full">
+        <button className="workspace-button workspace-button--primary" type="submit" disabled={isSubmitting}>{isSubmitting ? 'Guardando equipo…' : 'Guardar equipo'}</button>
+      </div>
       </fieldset>
-      {submitError && <p role="alert">{submitError}</p>}
+      {submitError && <p className="workspace-alert" role="alert">{submitError}</p>}
     </form>
   );
 }

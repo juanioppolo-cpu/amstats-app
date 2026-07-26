@@ -39,5 +39,39 @@ export function OrganizationSettingsForm({ organization, onSubmit }: Organizatio
     setError(null); submitting.current = true; setIsSubmitting(true);
     try { await onSubmit({ id: organization.id, name: nextName, slug: nextSlug }); } catch { setError('No pudimos guardar la organización. Intentá nuevamente.'); } finally { submitting.current = false; setIsSubmitting(false); }
   }
-  return <section aria-labelledby="organization-settings-heading"><h1 id="organization-settings-heading">Configuración de la organización</h1><form onSubmit={handleSubmit} noValidate><fieldset disabled={isSubmitting}><label htmlFor="organization-name">Nombre</label><input id="organization-name" value={name} onChange={(event) => setName(event.target.value)} /><label htmlFor="organization-slug">Identificador</label><input id="organization-slug" value={slug} onChange={(event) => setSlug(event.target.value)} /><button type="submit" disabled={isSubmitting}>{isSubmitting ? 'Guardando…' : 'Guardar cambios'}</button></fieldset>{error && <p role="alert">{error}</p>}</form></section>;
+  return (
+    <section className="workspace-page" aria-labelledby="organization-settings-heading">
+      <header className="workspace-header">
+        <span className="production-eyebrow">Identidad institucional</span>
+        <h1 id="organization-settings-heading">Configuración de la organización</h1>
+        <p>Actualizá el nombre visible y el identificador único de tu espacio.</p>
+      </header>
+
+      <form className="workspace-card workspace-form" onSubmit={handleSubmit} noValidate>
+        <div className="workspace-card__header">
+          <div>
+            <span className="workspace-card__kicker">Datos generales</span>
+            <h2>Información principal</h2>
+          </div>
+          <span className="workspace-status-badge workspace-status-badge--active">Organización activa</span>
+        </div>
+        <fieldset className="workspace-grid" disabled={isSubmitting}>
+          <div className="workspace-field">
+            <label htmlFor="organization-name">Nombre</label>
+            <input id="organization-name" value={name} onChange={(event) => setName(event.target.value)} />
+            <span className="workspace-field__hint">Es el nombre que verán los miembros.</span>
+          </div>
+          <div className="workspace-field">
+            <label htmlFor="organization-slug">Identificador</label>
+            <input id="organization-slug" value={slug} onChange={(event) => setSlug(event.target.value)} />
+            <span className="workspace-field__hint">Se utiliza internamente para identificar el club.</span>
+          </div>
+          <div className="workspace-actions workspace-grid__full">
+            <button className="workspace-button workspace-button--primary" type="submit" disabled={isSubmitting}>{isSubmitting ? 'Guardando…' : 'Guardar cambios'}</button>
+          </div>
+        </fieldset>
+        {error && <p className="workspace-alert" role="alert">{error}</p>}
+      </form>
+    </section>
+  );
 }

@@ -27,7 +27,13 @@ import { OrganizationSettingsPage } from '@/modules/organizations/OrganizationSe
 import { RosterAdminPage } from '@/modules/roster/RosterAdminPage';
 import { RosterPage } from '@/modules/roster/RosterPage';
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 60_000,
+    },
+  },
+});
 
 function ProductionShell() {
   const { error, session, signOut } = useAuth();

@@ -7,6 +7,8 @@ describe('OrganizationSettingsForm', () => {
     let resolveUpdate!: () => void;
     const onSubmit = vi.fn(() => new Promise<void>((resolve) => { resolveUpdate = resolve; }));
     const { container } = render(<OrganizationSettingsForm organization={{ id: 'org-1', name: 'Org', slug: 'org', status: 'active' }} onSubmit={onSubmit} />);
+    expect(container.querySelector('.workspace-page')).toBeInTheDocument();
+    expect(container.querySelector('.workspace-card')).toBeInTheDocument();
     fireEvent.submit(container.querySelector('form')!);
     fireEvent.submit(container.querySelector('form')!);
 

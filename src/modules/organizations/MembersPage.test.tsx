@@ -25,9 +25,11 @@ describe('MembersPage cache isolation', () => {
     stubs.listAdminMembers.mockResolvedValueOnce([{ membershipId: 'membership-2', userId: 'user-2', displayName: 'Admin member', email: 'private@example.com', status: 'active', roles: ['coach'] }]);
     stubs.from.mockReturnValue({ select: () => ({ eq: () => new Promise((resolve) => { resolveDirectory = resolve; }) }) });
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const { rerender } = render(<QueryClientProvider client={queryClient}><AuthContext.Provider value={authValue(['owner'])}><MembersPage /></AuthContext.Provider></QueryClientProvider>);
+    const { container, rerender } = render(<QueryClientProvider client={queryClient}><AuthContext.Provider value={authValue(['owner'])}><MembersPage /></AuthContext.Provider></QueryClientProvider>);
 
     await screen.findByText('Admin member');
+    expect(container.querySelector('.workspace-page')).toBeInTheDocument();
+    expect(container.querySelector('.workspace-card')).toBeInTheDocument();
     expect(document.body).toHaveTextContent('private@example.com');
     expect(screen.getByRole('group', { name: 'Roles de Admin member' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Guardar roles de Admin member' })).toBeInTheDocument();

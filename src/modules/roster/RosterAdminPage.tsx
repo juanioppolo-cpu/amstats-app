@@ -56,35 +56,96 @@ export function RosterAdminPage() {
   }
 
   return (
-    <section aria-labelledby="roster-admin-heading">
-      <h1 id="roster-admin-heading">Administrar plantel</h1>
-      {actionError && <p role="alert">{actionError}</p>}
-      <h2>{editingPlayer ? `Editar ${editingPlayer.fullName}` : 'Nuevo atleta'}</h2>
-      <PlayerEditor
-        key={editingPlayer?.id ?? 'new-player'}
-        organizationId={organizationId}
-        player={editingPlayer ?? undefined}
-        onSubmit={(input) => editingPlayer ? updatePlayer.mutateAsync({ organizationId: input.organizationId, input, player: editingPlayer }) : createPlayer.mutateAsync(input)}
-      />
-      {editingPlayer && <button type="button" onClick={() => setEditingPlayer(null)}>Cancelar edición</button>}
+    <section className="workspace-page" aria-labelledby="roster-admin-heading">
+      <header className="workspace-header">
+        <span className="production-eyebrow">Gestión operativa</span>
+        <h1 id="roster-admin-heading">Administrar plantel</h1>
+        <p>Creá atletas y equipos, mantené sus datos y organizá las asignaciones.</p>
+      </header>
 
-      <h2>Equipos</h2>
-      <TeamEditor organizationId={organizationId} onSubmit={createTeam.mutateAsync} />
-      {teams.isLoading ? <p>Cargando equipos…</p> : teams.isError ? <p role="alert">No pudimos cargar los equipos.</p> : !teams.data?.length ? <p>No hay equipos creados.</p> : <ul>{teams.data.map((team) => <li key={team.id}>{team.name} — {team.sport}{team.category ? `, ${team.category}` : ''}</li>)}</ul>}
+      {actionError && <p className="workspace-alert" role="alert">{actionError}</p>}
 
-      <h2>Atletas</h2>
-      {players.isLoading ? <p>Cargando atletas…</p> : players.isError ? <p role="alert">No pudimos cargar los atletas.</p> : !players.data?.length ? <p>No hay atletas creados.</p> : (
-        <ul>{players.data.map((player) => <li key={player.id}><strong>{player.fullName}</strong> — {player.sport} {!player.active && '(archivado)'} <button type="button" onClick={() => setEditingPlayer(player)}>Editar</button> <button type="button" disabled={!player.active || archivePlayer.isPending} onClick={() => void runAction(() => archivePlayer.mutateAsync({ organizationId, playerId: player.id }))}>Archivar</button></li>)}</ul>
-      )}
+      <div className="workspace-layout workspace-layout--split">
+        <article className="workspace-card">
+          <div className="workspace-card__header">
+            <div>
+              <span className="workspace-card__kicker">Atletas</span>
+              <h2>{editingPlayer ? `Editar ${editingPlayer.fullName}` : 'Nuevo atleta'}</h2>
+            </div>
+            {editingPlayer && (
+              <button className="workspace-button workspace-button--ghost" type="button" onClick={() => setEditingPlayer(null)}>
+                Cancelar edición
+              </button>
+            )}
+          </div>
+          <PlayerEditor
+            key={editingPlayer?.id ?? 'new-player'}
+            organizationId={organizationId}
+            player={editingPlayer ?? undefined}
+            onSubmit={(input) => editingPlayer ? updatePlayer.mutateAsync({ organizationId: input.organizationId, input, player: editingPlayer }) : createPlayer.mutateAsync(input)}
+          />
+        </article>
 
-      <h2>Asignar atleta a un equipo</h2>
-      <form onSubmit={(event) => { event.preventDefault(); const playerId = selectedPlayerId; const teamId = selectedTeamId; if (!playerId || !teamId) { setActionError('Seleccioná un atleta y un equipo.'); return; } void runAction(() => assignPlayer.mutateAsync({ organizationId, teamId, playerId })); }}>
-        <label htmlFor="assign-player">Atleta</label>
-        <select id="assign-player" value={selectedPlayerId} disabled={assignPlayer.isPending} onChange={(event) => setSelectedPlayerId(event.target.value)}><option value="">Seleccionar atleta</option>{players.data?.filter((player) => player.active).map((player) => <option key={player.id} value={player.id}>{player.fullName}</option>)}</select>
-        <label htmlFor="assign-team">Equipo</label>
-        <select id="assign-team" value={selectedTeamId} disabled={assignPlayer.isPending} onChange={(event) => setSelectedTeamId(event.target.value)}><option value="">Seleccionar equipo</option>{teams.data?.filter((team) => team.active).map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}</select>
-        <button type="submit" disabled={assignPlayer.isPending}>{assignPlayer.isPending ? 'Asignando…' : 'Asignar atleta'}</button>
-      </form>
+        <article className="workspace-card">
+          <div className="workspace-card__header">
+            <div>
+              <span className="workspace-card__kicker">Estructura</span>
+              <h2>Nuevo equipo</h2>
+            </div>
+          </div>
+          <TeamEditor organizationId={organizationId} onSubmit={createTeam.mutateAsync} />
+        </article>
+      </div>
+
+      <div className="workspace-layout workspace-layout--split">
+        <article className="workspace-card">
+          <div className="workspace-card__header">
+            <div>
+              <span className="workspace-card__kicker">Directorio</span>
+              <h2>Atletas</h2>
+            </div>
+            <span className="workspace-count">{players.data?.length ?? 0}</span>
+          </div>
+          {players.isLoading ? <p className="workspace-status">Cargando atletas…</p> : players.isError ? <p className="workspace-alert" role="alert">No pudimos cargar los atletas.</p> : !players.data?.length ? <p className="workspace-status">Todavía no hay atletas creados.</p> : (
+            <ul className="workspace-list">{players.data.map((player) => <li className="workspace-list__item" key={player.id}><div><strong>{player.fullName}</strong><span>{player.sport}{player.position ? ` · ${player.position}` : ''} {!player.active && '· archivado'}</span></div><div className="workspace-actions"><button className="workspace-button workspace-button--ghost" type="button" onClick={() => setEditingPlayer(player)}>Editar</button><button className="workspace-button workspace-button--danger" type="button" disabled={!player.active || archivePlayer.isPending} onClick={() => void runAction(() => archivePlayer.mutateAsync({ organizationId, playerId: player.id }))}>Archivar</button></div></li>)}</ul>
+          )}
+        </article>
+
+        <article className="workspace-card">
+          <div className="workspace-card__header">
+            <div>
+              <span className="workspace-card__kicker">Equipos activos</span>
+              <h2>Equipos</h2>
+            </div>
+            <span className="workspace-count">{teams.data?.length ?? 0}</span>
+          </div>
+          {teams.isLoading ? <p className="workspace-status">Cargando equipos…</p> : teams.isError ? <p className="workspace-alert" role="alert">No pudimos cargar los equipos.</p> : !teams.data?.length ? <p className="workspace-status">Todavía no hay equipos creados.</p> : <ul className="workspace-list">{teams.data.map((team) => <li className="workspace-list__item" key={team.id}><div><strong>{team.name}</strong><span>{team.sport}{team.category ? ` · ${team.category}` : ''}</span></div></li>)}</ul>}
+        </article>
+      </div>
+
+      <article className="workspace-card">
+        <div className="workspace-card__header">
+          <div>
+            <span className="workspace-card__kicker">Asignaciones</span>
+            <h2>Asignar atleta a un equipo</h2>
+          </div>
+        </div>
+        <form className="workspace-form" onSubmit={(event) => { event.preventDefault(); const playerId = selectedPlayerId; const teamId = selectedTeamId; if (!playerId || !teamId) { setActionError('Seleccioná un atleta y un equipo.'); return; } void runAction(() => assignPlayer.mutateAsync({ organizationId, teamId, playerId })); }}>
+          <div className="workspace-grid workspace-grid--assignment">
+            <div className="workspace-field">
+              <label htmlFor="assign-player">Atleta</label>
+              <select id="assign-player" value={selectedPlayerId} disabled={assignPlayer.isPending} onChange={(event) => setSelectedPlayerId(event.target.value)}><option value="">Seleccionar atleta</option>{players.data?.filter((player) => player.active).map((player) => <option key={player.id} value={player.id}>{player.fullName}</option>)}</select>
+            </div>
+            <div className="workspace-field">
+              <label htmlFor="assign-team">Equipo</label>
+              <select id="assign-team" value={selectedTeamId} disabled={assignPlayer.isPending} onChange={(event) => setSelectedTeamId(event.target.value)}><option value="">Seleccionar equipo</option>{teams.data?.filter((team) => team.active).map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}</select>
+            </div>
+            <div className="workspace-actions workspace-actions--end">
+              <button className="workspace-button workspace-button--primary" type="submit" disabled={assignPlayer.isPending}>{assignPlayer.isPending ? 'Asignando…' : 'Asignar atleta'}</button>
+            </div>
+          </div>
+        </form>
+      </article>
     </section>
   );
 }

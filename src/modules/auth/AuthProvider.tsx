@@ -111,7 +111,18 @@ export function AuthProvider({ children, client, gateway }: AuthProviderProps) {
     scheduleReload();
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(() => {
+    } = supabase.auth.onAuthStateChange((event, authSession) => {
+      const eventUserId = authSession?.user.id ?? null;
+      const sameActiveUser =
+        eventUserId !== null && activeUserId.current === eventUserId;
+
+      if (
+        sameActiveUser &&
+        (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')
+      ) {
+        return;
+      }
+
       scheduleReload();
     });
 

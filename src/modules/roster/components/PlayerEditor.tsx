@@ -67,9 +67,9 @@ export function PlayerEditor({ organizationId, player, onSubmit }: PlayerEditorP
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate>
-      <fieldset disabled={isSubmitting}>
-      <div>
+    <form className="workspace-form" onSubmit={handleSubmit} noValidate>
+      <fieldset className="workspace-grid" disabled={isSubmitting}>
+      <div className="workspace-field workspace-grid__wide">
         <label htmlFor="player-full-name">Nombre completo</label>
         <input
           id="player-full-name"
@@ -79,9 +79,9 @@ export function PlayerEditor({ organizationId, player, onSubmit }: PlayerEditorP
           aria-invalid={Boolean(errors.fullName)}
           autoComplete="name"
         />
-        {errors.fullName && <p id="player-full-name-error" role="alert">{errors.fullName}</p>}
+        {errors.fullName && <p className="workspace-field__error" id="player-full-name-error" role="alert">{errors.fullName}</p>}
       </div>
-      <div>
+      <div className="workspace-field">
         <label htmlFor="player-date-of-birth">Fecha de nacimiento</label>
         <input
           id="player-date-of-birth"
@@ -92,9 +92,9 @@ export function PlayerEditor({ organizationId, player, onSubmit }: PlayerEditorP
           aria-describedby={errors.dateOfBirth ? 'player-date-of-birth-error' : undefined}
           aria-invalid={Boolean(errors.dateOfBirth)}
         />
-        {errors.dateOfBirth && <p id="player-date-of-birth-error" role="alert">{errors.dateOfBirth}</p>}
+        {errors.dateOfBirth && <p className="workspace-field__error" id="player-date-of-birth-error" role="alert">{errors.dateOfBirth}</p>}
       </div>
-      <div>
+      <div className="workspace-field">
         <label htmlFor="player-sport">Deporte</label>
         <select
           id="player-sport"
@@ -106,9 +106,9 @@ export function PlayerEditor({ organizationId, player, onSubmit }: PlayerEditorP
           <option value="rugby">Rugby</option>
           <option value="hockey">Hockey</option>
         </select>
-        {errors.sport && <p id="player-sport-error" role="alert">{errors.sport}</p>}
+        {errors.sport && <p className="workspace-field__error" id="player-sport-error" role="alert">{errors.sport}</p>}
       </div>
-      <div>
+      <div className="workspace-field workspace-grid__wide">
         <label htmlFor="player-position">Posición</label>
         <input
           id="player-position"
@@ -117,13 +117,15 @@ export function PlayerEditor({ organizationId, player, onSubmit }: PlayerEditorP
           aria-describedby={errors.position ? 'player-position-error' : undefined}
           aria-invalid={Boolean(errors.position)}
         />
-        {errors.position && <p id="player-position-error" role="alert">{errors.position}</p>}
+        {errors.position && <p className="workspace-field__error" id="player-position-error" role="alert">{errors.position}</p>}
       </div>
-      <button type="submit" disabled={isSubmitting}>
-        {isSubmitting ? 'Guardando atleta…' : 'Guardar atleta'}
-      </button>
+      <div className="workspace-actions workspace-grid__full">
+        <button className="workspace-button workspace-button--primary" type="submit" disabled={isSubmitting}>
+          {isSubmitting ? 'Guardando atleta…' : 'Guardar atleta'}
+        </button>
+      </div>
       </fieldset>
-      {submitError && <p role="alert">{submitError}</p>}
+      {submitError && <p className="workspace-alert" role="alert">{submitError}</p>}
     </form>
   );
 }
