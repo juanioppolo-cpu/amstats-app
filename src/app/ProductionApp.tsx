@@ -48,21 +48,29 @@ function ProductionShell() {
   return (
     <div className="app-shell">
       <header className="top-nav">
-        <Link className="logo" to="/">
-          AMS
+        <Link className="production-brand" to="/" aria-label="AMS — Inicio">
+          <span className="production-brand__mark" aria-hidden="true">
+            AM
+          </span>
+          <span className="production-brand__copy">
+            <strong>AMS</strong>
+            <small>Gestión deportiva</small>
+          </span>
         </Link>
-        <nav aria-label="Navegación principal">
-          <NavLink to="/">Inicio</NavLink>{' '}
-          <NavLink to="/roster">Plantel</NavLink>{' '}
+        <nav className="production-nav" aria-label="Navegación principal">
+          <NavLink to="/" end>
+            Inicio
+          </NavLink>
+          <NavLink to="/roster">Plantel</NavLink>
           {can(roles, routePolicy['/admin/roster']) && (
             <NavLink to="/admin/roster">Administrar plantel</NavLink>
-          )}{' '}
+          )}
           {can(roles, routePolicy['/admin/members']) && (
             <NavLink to="/admin/members">Miembros</NavLink>
-          )}{' '}
+          )}
           {can(roles, routePolicy['/admin/organization']) && (
             <NavLink to="/admin/organization">Organización</NavLink>
-          )}{' '}
+          )}
           {can(roles, routePolicy['/audit']) && (
             <NavLink to="/audit">Auditoría</NavLink>
           )}
@@ -71,6 +79,7 @@ function ProductionShell() {
           type="button"
           disabled={isSigningOut}
           onClick={() => void handleSignOut()}
+          className="production-sign-out"
         >
           {isSigningOut ? 'Cerrando sesión…' : 'Cerrar sesión'}
         </button>
@@ -85,20 +94,65 @@ function ProductionShell() {
 
 export function ProductionHome() {
   return (
-    <section aria-labelledby="production-home-title">
-      <h1 id="production-home-title">AMS</h1>
-      <p>Administrá el plantel y la organización desde un entorno seguro.</p>
-      <h2>Funciones disponibles</h2>
-      <ul>
-        <li>
-          <Link to="/roster">Consultar el plantel</Link>
-        </li>
-      </ul>
-      <h2>Próximamente</h2>
-      <p>
-        Calendario, carga de datos, dashboards, informes, secuencias de juego
-        y análisis de video todavía no están disponibles en producción.
-      </p>
+    <section
+      className="production-home"
+      aria-labelledby="production-home-title"
+    >
+      <div className="production-hero">
+        <div className="production-hero__content">
+          <span className="production-eyebrow">Centro de operaciones</span>
+          <h1 id="production-home-title">
+            El plantel, organizado en un entorno seguro.
+          </h1>
+          <p>
+            Administrá jugadores, miembros y configuración del club desde una
+            plataforma diseñada para crecer junto a tu organización.
+          </p>
+        </div>
+        <div className="production-status" aria-label="Estado del sistema">
+          <span aria-hidden="true" />
+          Base productiva activa
+        </div>
+      </div>
+
+      <div className="production-feature-grid">
+        <Link
+          className="production-feature-card production-feature-card--primary"
+          to="/roster"
+        >
+          <span className="production-feature-card__icon" aria-hidden="true">
+            01
+          </span>
+          <div>
+            <span className="production-eyebrow">Función disponible</span>
+            <h2>Gestión del plantel</h2>
+            <p>
+              Consultá la nómina activa y accedé a la información operativa de
+              cada integrante.
+            </p>
+          </div>
+          <span className="production-feature-card__action">
+            Consultar el plantel <span aria-hidden="true">→</span>
+          </span>
+        </Link>
+
+        <div className="production-roadmap">
+          <span className="production-eyebrow">Próximamente</span>
+          <h2>Más herramientas en camino</h2>
+          <p>
+            Estos módulos todavía no están disponibles en producción y se
+            habilitarán de forma progresiva.
+          </p>
+          <ul aria-label="Módulos próximos">
+            <li>Calendario</li>
+            <li>Carga de datos</li>
+            <li>Dashboards</li>
+            <li>Informes</li>
+            <li>Secuencias de juego</li>
+            <li>Análisis de video</li>
+          </ul>
+        </div>
+      </div>
     </section>
   );
 }

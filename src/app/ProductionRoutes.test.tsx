@@ -53,6 +53,23 @@ function renderRoute(path: string, session: AppSession) {
 }
 
 describe('ProductionRoutes authorization wiring', () => {
+  it('renders the production home with its responsive visual structure', async () => {
+    const { container } = renderRoute('/', activeSession(['owner']));
+
+    expect(
+      await screen.findByRole('navigation', {
+        name: 'Navegación principal',
+      }),
+    ).toHaveClass('production-nav');
+    expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toHaveClass(
+      'production-sign-out',
+    );
+    expect(container.querySelector('.production-home')).toBeInTheDocument();
+    expect(
+      container.querySelector('.production-feature-grid'),
+    ).toBeInTheDocument();
+  });
+
   it('requires authentication before entering an administration route', async () => {
     renderRoute('/admin/roster', { status: 'signed-out' });
 
