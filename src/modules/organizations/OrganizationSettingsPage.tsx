@@ -1,0 +1,42 @@
+import { useMemo, useState, type FormEvent } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAuth } from '@/modules/auth/useAuth';
+import { can } from '@/modules/authorization/capabilities';
+import { getSupabaseBrowserClient } from '@/shared/api/supabase';
+import type { OrganizationSummary } from './organization.types';
+import { createOrganizationRepository } from './organizationRepository';
+
+export function OrganizationSettingsPage() {
+  const { session, isLoading: isAuthLoading } = useAuth();
+  const queryClient = useQueryClient();
+  const repository = useMemo(() => createOrganizationRepository(getSupabaseBrowserClient()), []);
+  const organizationId = session.status === 'active' ? session.activeOrganizationId : null;
+  const allowed = session.status === 'active' && can(session.roles, 'organization.update');
+  const organizationKey = ['organization', organizationId, 'details'] as const;
+  const organizationQuery = useQuery({ queryKey: organizationKey, queryFn: () => repository.getOrganization(organizationId!), enabled: Boolean(organizationId && allowed) });
+  const updateOrganization = useMutation({ mutationFn: (organization: Pick<OrganizationSummary, 'id' | 'name' | 'slug'>) => repository.updateOrganization(organization), onSuccess: () => queryClient.invalidateQueries({ queryKey: organizationKey }) });
+
+  if (isAuthLoading) return <p aria-live="polite">Cargando organización…</p>;
+  if (!organizationId || !allowed) return <p>No tenés permisos para actualizar la organización.</p>;
+  if (organizationQuery.isLoading) return <p aria-live="polite">Cargando organización…</p>;
+  if (organizationQuery.isError || !organizationQuery.data) return <p role="alert">No pudimos cargar la organización.</p>;
+  return <OrganizationSettingsForm key={organizationQuery.data.id} organization={organizationQuery.data} onSubmit={updateOrganization.mutateAsync} />;
+}
+
+interface OrganizationSettingsFormProps { organization: OrganizationSummary; onSubmit(organization: Pick<OrganizationSummary, 'id' | 'name' | 'slug'>): Promise<unknown>; }
+
+function OrganizationSettingsForm({ organization, onSubmit }: OrganizationSettingsFormProps) {
+  const [name, setName] = useState(organization.name);
+  const [slug, setSlug] = useState(organization.slug);
+  const [error, setError] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault();
+    if (isSubmitting) return;
+    const nextName = name.trim(); const nextSlug = slug.trim();
+    if (!nextName || !nextSlug) { setError('El nombre y el identificador son obligatorios.'); return; }
+    setError(null); setIsSubmitting(true);
+    try { await onSubmit({ id: organization.id, name: nextName, slug: nextSlug }); } catch { setError('No pudimos guardar la organización. Intentá nuevamente.'); } finally { setIsSubmitting(false); }
+  }
+  return <section aria-labelledby="organization-settings-heading"><h1 id="organization-settings-heading">Configuración de la organización</h1><form onSubmit={handleSubmit} noValidate><label htmlFor="organization-name">Nombre</label><input id="organization-name" value={name} onChange={(event) => setName(event.target.value)} /><label htmlFor="organization-slug">Identificador</label><input id="organization-slug" value={slug} onChange={(event) => setSlug(event.target.value)} />{error && <p role="alert">{error}</p>}<button type="submit" disabled={isSubmitting}>{isSubmitting ? 'Guardando…' : 'Guardar cambios'}</button></form></section>;
+}
