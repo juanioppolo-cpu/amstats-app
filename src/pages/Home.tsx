@@ -1,43 +1,34 @@
 import { useMemo } from 'react';
 import { useOutletContext, useNavigate } from 'react-router-dom';
 import {
-  Star,
-  FileText,
   FilePlus2,
-  TableProperties,
-  BrainCircuit,
   LayoutDashboard,
-  UserCircle,
-  Users,
   Activity,
-  Calendar,
-  ChevronRight
+  ChevronRight,
+  Clock,
+  CheckSquare
 } from 'lucide-react';
 import { HomeAgendaWidget } from '@/components/calendar/widgets/HomeAgendaWidget';
 
 export function Home() {
   const navigate = useNavigate();
   
-  // Consume data context from the global AppShell layout
-  const { templates, favorites, toggleFavorite, athletes, responses } = useOutletContext<any>();
+  // Consume data context from global layout
+  const { templates, athletes, responses } = useOutletContext<any>();
 
   // Calculate dynamic operational statistics
   const stats = useMemo(() => {
-    const totalAthletes = athletes?.length || 0;
     const totalSubmissions = responses?.length || 0;
-    
-    // Count how many forms are active today
     const todayStr = new Date().toISOString().split('T')[0];
     const todaySubmissions = responses?.filter((r: any) => r.timestamp?.startsWith(todayStr)).length || 0;
 
     return {
-      totalAthletes,
       totalSubmissions,
       todaySubmissions
     };
-  }, [athletes, responses]);
+  }, [responses]);
 
-  // Extract the 3 most recent submissions for the recent activity log
+  // Extract 3 most recent activity records
   const recentActivity = useMemo(() => {
     if (!responses) return [];
     return [...responses]
@@ -67,8 +58,7 @@ export function Home() {
           id: r.id,
           playerName,
           tplName,
-          timeStr,
-          rawResponse: r
+          timeStr
         };
       });
   }, [responses, athletes, templates]);
@@ -76,39 +66,39 @@ export function Home() {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', color: '#fff' }}>
       
-      {/* 1. HEADER WELCOME CARD */}
+      {/* 1. OPERATIONAL WELCOME HEADER */}
       <div className="card" style={{
-        padding: '1.75rem 2rem',
+        padding: '20px 24px',
         display: 'flex',
-        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        flexWrap: 'wrap',
         gap: '1rem',
       }}>
         <div>
-          <h1 className="text-h1" style={{ margin: 0 }}>
-            Bienvenido a AMStats
+          <h1 className="text-h1" style={{ margin: 0, fontSize: '24px' }}>
+            Buenos días, Staff
           </h1>
-          <p className="text-secondary" style={{ margin: '0.25rem 0 0', color: '#64748b' }}>
-            Centro operativo del club para análisis físico de rendimiento, antropometría corporal e informes de plantel.
-          </p>
+          <div className="text-secondary" style={{ marginTop: '0.25rem', color: '#94a3b8', display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <span style={{ color: '#cbd5e1', fontWeight: 500 }}>4 actividades hoy</span>
+            <span>•</span>
+            <span style={{ color: '#f59e0b', fontWeight: 500 }}>2 formularios pendientes</span>
+            <span>•</span>
+            <span style={{ color: '#34d399', fontWeight: 500 }}>Próxima actividad 07:30</span>
+          </div>
         </div>
 
-        {/* Quick Metrics Bar */}
-        <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', backgroundColor: 'rgba(255,255,255,0.03)', padding: '0.35rem 0.75rem', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.06)' }}>
-            <Users size={14} color="#f59e0b" />
-            <span className="text-caption" style={{ color: '#cbd5e1' }}>Plantel:</span>
-            <span className="text-secondary tabular-nums" style={{ fontWeight: 600, color: '#ffffff' }}>{stats.totalAthletes} Atletas</span>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', backgroundColor: 'rgba(255,255,255,0.03)', padding: '0.35rem 0.75rem', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.06)' }}>
-            <Activity size={14} color="#10b981" />
-            <span className="text-caption" style={{ color: '#cbd5e1' }}>Check-ins Hoy:</span>
-            <span className="text-secondary tabular-nums" style={{ fontWeight: 600, color: '#34d399' }}>{stats.todaySubmissions} Registros</span>
-          </div>
+        <div style={{ display: 'flex', gap: '0.75rem' }}>
+          <button onClick={() => navigate('/data-entry')} className="btn-primary">
+            Carga de datos
+          </button>
+          <button onClick={() => navigate('/dashboards/wellness')} className="btn-secondary">
+            Wellness
+          </button>
         </div>
       </div>
 
-      {/* 2. MAIN GRID (AGENDA WIDGET + RECENT ACTIVITY) */}
+      {/* 2. MAIN OPERATIONAL GRID */}
       <div style={{ display: 'grid', gridTemplateColumns: '1.8fr 1.2fr', gap: '1.5rem' }} className="responsive-editor-grid">
         
         {/* AGENDA WIDGET */}
@@ -116,47 +106,55 @@ export function Home() {
           <HomeAgendaWidget />
         </div>
 
-        {/* RECENT ACTIVITY & QUICK ACTIONS */}
+        {/* RIGHT PANELS */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
           
-          <div className="card" style={{ padding: '1.25rem' }}>
+          {/* RECENT ACTIVITY */}
+          <div className="card" style={{ padding: '24px' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
               <span className="text-small-label">Actividad reciente</span>
-              <Activity size={14} color="#94a3b8" />
+              <Activity size={18} strokeWidth={1.75} color="#94a3b8" />
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
               {recentActivity.length > 0 ? (
                 recentActivity.map(act => (
                   <div key={act.id} style={{
-                    backgroundColor: 'rgba(15, 23, 42, 0.4)',
-                    padding: '0.65rem 0.85rem',
-                    borderRadius: '8px',
-                    border: '1px solid rgba(255,255,255,0.04)',
+                    padding: '0.75rem 0.85rem',
+                    borderRadius: '6px',
+                    backgroundColor: 'rgba(255, 255, 255, 0.02)',
+                    border: '1px solid rgba(255, 255, 255, 0.04)',
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: '0.15rem'
+                    gap: '0.2rem'
                   }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span className="text-secondary" style={{ fontWeight: 500, color: '#ffffff' }}>{act.playerName}</span>
+                      <span className="text-body" style={{ color: '#ffffff', fontWeight: 500 }}>{act.playerName}</span>
                       <span className="text-caption" style={{ color: '#64748b' }}>{act.timeStr}</span>
                     </div>
-                    <span className="text-caption" style={{ color: '#94a3b8' }}>{act.tplName}</span>
+                    <span className="text-secondary" style={{ color: '#94a3b8' }}>{act.tplName}</span>
                   </div>
                 ))
               ) : (
-                <span className="text-caption" style={{ color: '#64748b' }}>Sin registros de carga hoy</span>
+                <span className="text-caption" style={{ color: '#64748b' }}>Sin registros hoy</span>
               )}
             </div>
           </div>
 
-          <div className="card" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+          {/* QUICK ACTIONS */}
+          <div className="card" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
             <span className="text-small-label">Accesos rápidos</span>
-            <button onClick={() => navigate('/data-entry')} className="btn-secondary text-secondary" style={{ width: '100%', justifyContent: 'flex-start', display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-              <FilePlus2 size={15} color="#38bdf8" /> Carga de Datos
+            <button onClick={() => navigate('/data-entry')} className="btn-secondary text-secondary" style={{ width: '100%', justifyContent: 'space-between', display: 'flex', alignItems: 'center' }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#e2e8f0' }}>
+                <FilePlus2 size={16} strokeWidth={1.75} color="#94a3b8" /> Formulario de carga
+              </span>
+              <ChevronRight size={16} strokeWidth={1.75} color="#64748b" />
             </button>
-            <button onClick={() => navigate('/dashboards/wellness')} className="btn-secondary text-secondary" style={{ width: '100%', justifyContent: 'flex-start', display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-              <LayoutDashboard size={15} color="#f59e0b" /> Wellness Dashboard
+            <button onClick={() => navigate('/dashboards/wellness')} className="btn-secondary text-secondary" style={{ width: '100%', justifyContent: 'space-between', display: 'flex', alignItems: 'center' }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#e2e8f0' }}>
+                <LayoutDashboard size={16} strokeWidth={1.75} color="#94a3b8" /> Wellness dashboard
+              </span>
+              <ChevronRight size={16} strokeWidth={1.75} color="#64748b" />
             </button>
           </div>
 

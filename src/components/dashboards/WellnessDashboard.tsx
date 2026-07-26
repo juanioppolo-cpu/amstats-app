@@ -1,7 +1,7 @@
-import React, { useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { 
   HeartPulse, Sparkles, TrendingUp, TrendingDown, CheckCircle2, 
-  BatteryCharging, ShieldAlert, Activity, User, Users
+  BatteryCharging, ShieldAlert, User, Users
 } from 'lucide-react';
 import { 
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, Legend 
@@ -66,7 +66,6 @@ const generate30DayTrends = () => {
 const INITIAL_TRENDS_30D = generate30DayTrends();
 
 export function WellnessDashboard() {
-  // Top Toggle: 'team' | 'individual'
   const [viewMode, setViewMode] = useState<'team' | 'individual'>('team');
   const [selectedPlayerId, setSelectedPlayerId] = useState<string>('ath-1');
   const [trendRange, setTrendRange] = useState<'7d' | '30d' | 'season'>('30d');
@@ -163,7 +162,7 @@ export function WellnessDashboard() {
       paddingBottom: '3rem',
       display: 'flex',
       flexDirection: 'column',
-      gap: '1.75rem',
+      gap: '1.5rem',
       color: '#f8fafc'
     }}>
 
@@ -174,23 +173,17 @@ export function WellnessDashboard() {
         alignItems: 'center',
         flexWrap: 'wrap',
         gap: '1rem',
-        borderBottom: '1px solid rgba(255, 255, 255, 0.06)',
+        borderBottom: '1px solid rgba(255, 255, 255, 0.05)',
         paddingBottom: '1.25rem'
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-          <div style={{
-            width: '40px', height: '40px', borderRadius: '10px',
-            backgroundColor: 'rgba(245, 158, 11, 0.1)', border: '1px solid rgba(245, 158, 11, 0.2)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#f59e0b'
-          }}>
-            <HeartPulse size={20} />
-          </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <HeartPulse size={20} strokeWidth={1.75} color="#f59e0b" />
           <div>
             <h1 className="text-h1" style={{ margin: 0 }}>
-              Wellness & Predisposición
+              Wellness & predisposición
             </h1>
-            <p className="text-secondary" style={{ margin: '0.2rem 0 0', color: '#64748b' }}>
-              Análisis de predisposición física, zonas afectadas y recomendaciones IA a nivel grupal e individual.
+            <p className="text-secondary" style={{ margin: '0.2rem 0 0', color: '#94a3b8' }}>
+              Análisis de predisposición física, zonas afectadas y recomendaciones de recuperación.
             </p>
           </div>
         </div>
@@ -198,39 +191,39 @@ export function WellnessDashboard() {
         {/* View Mode Switcher: Grupal vs Individual */}
         <div style={{
           display: 'flex',
-          backgroundColor: 'rgba(30, 41, 59, 0.6)',
-          padding: '0.3rem',
-          borderRadius: '10px',
+          backgroundColor: '#0f172a',
+          padding: '0.25rem',
+          borderRadius: '8px',
           border: '1px solid rgba(255, 255, 255, 0.06)',
-          gap: '0.3rem'
+          gap: '0.25rem'
         }}>
           <button
             onClick={() => setViewMode('team')}
             className="text-secondary"
             style={{
-              padding: '0.5rem 1.1rem', fontSize: '13px', fontWeight: viewMode === 'team' ? 500 : 400,
-              borderRadius: '7px', border: 'none',
+              padding: '0.45rem 1rem', fontSize: '13px', fontWeight: viewMode === 'team' ? 500 : 400,
+              borderRadius: '6px', border: 'none',
               backgroundColor: viewMode === 'team' ? '#f59e0b' : 'transparent',
               color: viewMode === 'team' ? '#000000' : '#94a3b8',
-              cursor: 'pointer', transition: 'all 0.15s ease', display: 'flex', alignItems: 'center', gap: '0.4rem'
+              cursor: 'pointer', transition: 'background-color 150ms ease', display: 'flex', alignItems: 'center', gap: '0.4rem'
             }}
           >
-            <Users size={14} color={viewMode === 'team' ? '#000000' : '#f59e0b'} />
-            Vista grupal / plantel
+            <Users size={16} strokeWidth={1.75} color={viewMode === 'team' ? '#000000' : '#94a3b8'} />
+            Vista grupal
           </button>
 
           <button
             onClick={() => setViewMode('individual')}
             className="text-secondary"
             style={{
-              padding: '0.5rem 1.1rem', fontSize: '13px', fontWeight: viewMode === 'individual' ? 500 : 400,
-              borderRadius: '7px', border: 'none',
+              padding: '0.45rem 1rem', fontSize: '13px', fontWeight: viewMode === 'individual' ? 500 : 400,
+              borderRadius: '6px', border: 'none',
               backgroundColor: viewMode === 'individual' ? '#f59e0b' : 'transparent',
               color: viewMode === 'individual' ? '#000000' : '#94a3b8',
-              cursor: 'pointer', transition: 'all 0.15s ease', display: 'flex', alignItems: 'center', gap: '0.4rem'
+              cursor: 'pointer', transition: 'background-color 150ms ease', display: 'flex', alignItems: 'center', gap: '0.4rem'
             }}
           >
-            <User size={14} color={viewMode === 'individual' ? '#000000' : '#f59e0b'} />
+            <User size={16} strokeWidth={1.75} color={viewMode === 'individual' ? '#000000' : '#94a3b8'} />
             Vista individual
           </button>
         </div>
@@ -240,20 +233,19 @@ export function WellnessDashboard() {
       {/* VISTA INDIVIDUAL (SELECCIÓN POR JUGADOR + IA DE RECUPERACIÓN)             */}
       {/* ========================================================================= */}
       {viewMode === 'individual' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
           
           {/* Player Selector Bar */}
           <div className="card" style={{
-            padding: '1.25rem 1.75rem',
+            padding: '1rem 1.5rem',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
-            gap: '1rem',
-            borderColor: 'rgba(245, 158, 11, 0.25)'
+            gap: '1rem'
           }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <span className="text-secondary" style={{ color: '#f59e0b', fontWeight: 500 }}>
+              <span className="text-secondary" style={{ color: '#94a3b8', fontWeight: 400 }}>
                 Seleccionar atleta:
               </span>
               <select
@@ -261,18 +253,18 @@ export function WellnessDashboard() {
                 onChange={(e) => setSelectedPlayerId(e.target.value)}
                 className="text-body"
                 style={{
-                  backgroundColor: '#1e293b',
+                  backgroundColor: '#0f172a',
                   color: '#ffffff',
-                  border: '1px solid rgba(255, 255, 255, 0.1)',
-                  borderRadius: '8px',
-                  padding: '0.5rem 1rem',
+                  border: '1px solid rgba(255, 255, 255, 0.08)',
+                  borderRadius: '6px',
+                  padding: '0.45rem 0.85rem',
                   fontWeight: 500,
                   outline: 'none',
                   cursor: 'pointer'
                 }}
               >
                 {MOCK_ATHLETES_ROSTER.map(ath => (
-                  <option key={ath.id} value={ath.id} style={{ background: '#1e293b', color: '#ffffff' }}>
+                  <option key={ath.id} value={ath.id} style={{ background: '#0f172a', color: '#ffffff' }}>
                     {ath.name} ({ath.position})
                   </option>
                 ))}
@@ -281,7 +273,7 @@ export function WellnessDashboard() {
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
               <span className="text-caption">Posición:</span>
-              <span className="text-secondary" style={{ color: '#ffffff', backgroundColor: 'rgba(255,255,255,0.06)', padding: '0.25rem 0.65rem', borderRadius: '6px', fontWeight: 500 }}>
+              <span className="text-secondary" style={{ color: '#ffffff', backgroundColor: 'rgba(255,255,255,0.04)', padding: '0.2rem 0.6rem', borderRadius: '4px', fontWeight: 500 }}>
                 {selectedAthlete.position}
               </span>
             </div>
@@ -289,8 +281,7 @@ export function WellnessDashboard() {
 
           {/* Individual Player Summary Header Card */}
           <div className="card" style={{
-            borderLeft: `4px solid ${selectedAthlete.readinessScore >= 80 ? '#10b981' : selectedAthlete.readinessScore >= 60 ? '#f59e0b' : '#ef4444'}`,
-            padding: '1.75rem 2rem',
+            padding: '24px',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -298,19 +289,19 @@ export function WellnessDashboard() {
             gap: '1.5rem'
           }}>
             <div>
-              <h1 className="text-display" style={{ margin: 0, fontSize: '32px', fontWeight: 700 }}>
+              <h1 className="text-display" style={{ margin: 0 }}>
                 {selectedAthlete.name}
               </h1>
-              <div className="text-secondary" style={{ marginTop: '0.2rem', color: '#64748b' }}>
-                Actualizado hoy a las 08:30 HS • Readiness Score de Atleta
+              <div className="text-caption" style={{ marginTop: '0.2rem', color: '#64748b' }}>
+                Actualizado hoy a las 08:30 hs
               </div>
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '2rem' }}>
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-                <span className="text-small-label">Readiness Index</span>
+                <span className="text-label">Readiness index</span>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.2rem' }}>
-                  <span className="metric-large tabular-nums" style={{ fontSize: '40px', color: selectedAthlete.readinessScore >= 80 ? '#34d399' : selectedAthlete.readinessScore >= 60 ? '#f59e0b' : '#f87171' }}>
+                  <span className="metric-large tabular-nums" style={{ color: selectedAthlete.readinessScore >= 80 ? '#34d399' : selectedAthlete.readinessScore >= 60 ? '#f59e0b' : '#f87171' }}>
                     {selectedAthlete.readinessScore}
                   </span>
                   <span className="text-caption" style={{ color: '#64748b' }}>/100</span>
@@ -318,10 +309,10 @@ export function WellnessDashboard() {
               </div>
 
               <span className="text-secondary" style={{
-                padding: '0.45rem 1rem', borderRadius: '8px', fontWeight: 500,
-                backgroundColor: selectedAthlete.readinessScore >= 80 ? 'rgba(16,185,129,0.12)' : selectedAthlete.readinessScore >= 60 ? 'rgba(245,158,11,0.12)' : 'rgba(239,68,68,0.12)',
+                padding: '0.4rem 0.85rem', borderRadius: '6px', fontWeight: 500,
+                backgroundColor: selectedAthlete.readinessScore >= 80 ? 'rgba(16,185,129,0.1)' : selectedAthlete.readinessScore >= 60 ? 'rgba(245,158,11,0.1)' : 'rgba(239,68,68,0.1)',
                 color: selectedAthlete.readinessScore >= 80 ? '#34d399' : selectedAthlete.readinessScore >= 60 ? '#f59e0b' : '#f87171',
-                border: `1px solid ${selectedAthlete.readinessScore >= 80 ? 'rgba(16,185,129,0.25)' : selectedAthlete.readinessScore >= 60 ? 'rgba(245,158,11,0.25)' : 'rgba(239,68,68,0.25)'}`
+                border: `1px solid ${selectedAthlete.readinessScore >= 80 ? 'rgba(16,185,129,0.2)' : selectedAthlete.readinessScore >= 60 ? 'rgba(245,158,11,0.2)' : 'rgba(239,68,68,0.2)'}`
               }}>
                 {selectedAthlete.readinessScore >= 80 ? '🟢 Listo para entrenar' : selectedAthlete.readinessScore >= 60 ? '🟡 Carga modulada' : '🔴 Recuperación prioritaria'}
               </span>
@@ -329,34 +320,34 @@ export function WellnessDashboard() {
           </div>
 
           {/* AI RECOVERY RECOMMENDATIONS CARD TAILORED TO ATHLETE STATE */}
-          <div className="card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-              <Sparkles size={18} color="#f59e0b" />
+          <div className="card" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <Sparkles size={18} strokeWidth={1.75} color="#f59e0b" />
               <div>
                 <h3 className="text-card-title" style={{ margin: 0 }}>
-                  Recomendaciones de recuperación por IA (para {selectedAthlete.name})
+                  Recomendaciones de recuperación ({selectedAthlete.name})
                 </h3>
-                <span className="text-secondary" style={{ color: '#64748b' }}>
-                  Protocolo personalizado según el estado psicofísico reportado hoy
+                <span className="text-caption" style={{ color: '#64748b' }}>
+                  Protocolo personalizado según el estado reportado hoy
                 </span>
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '0.85rem' }}>
               {athleteAiRecommendations.map((rec, idx) => (
                 <div key={idx} style={{
-                  backgroundColor: 'rgba(15, 23, 42, 0.5)',
-                  border: `1px solid ${rec.type === 'pain_alert' || rec.type === 'risk' ? 'rgba(239, 68, 68, 0.25)' : rec.type === 'moderate' ? 'rgba(245, 158, 11, 0.25)' : 'rgba(255, 255, 255, 0.05)'}`,
-                  borderRadius: '10px',
-                  padding: '1rem',
+                  backgroundColor: '#0f172a',
+                  border: `1px solid ${rec.type === 'pain_alert' || rec.type === 'risk' ? 'rgba(239, 68, 68, 0.2)' : rec.type === 'moderate' ? 'rgba(245, 158, 11, 0.2)' : 'rgba(255, 255, 255, 0.04)'}`,
+                  borderRadius: '8px',
+                  padding: '0.85rem 1rem',
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '0.35rem'
+                  gap: '0.3rem'
                 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <span style={{ fontSize: '1rem' }}>{rec.icon}</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                    <span style={{ fontSize: '0.95rem' }}>{rec.icon}</span>
                     <span className="text-secondary" style={{
-                      fontWeight: 600,
+                      fontWeight: 500,
                       color: rec.type === 'pain_alert' || rec.type === 'risk' ? '#f87171' : rec.type === 'moderate' ? '#f59e0b' : '#34d399'
                     }}>
                       {rec.title}
@@ -375,44 +366,44 @@ export function WellnessDashboard() {
             
             {/* Left: Individual Scores Grid */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1rem' }}>
-              <div className="card" style={{ padding: '1.25rem' }}>
-                <span className="text-small-label">Sueño & calidad</span>
-                <div className="metric-large tabular-nums" style={{ fontSize: '32px', color: '#38bdf8', marginTop: '0.3rem' }}>{selectedAthlete.sleep} / 5</div>
-                <span className="text-caption" style={{ color: '#34d399' }}>+0.5h vs promedio semanal</span>
+              <div className="card" style={{ padding: '20px' }}>
+                <span className="text-label">Sueño & calidad</span>
+                <div className="metric-large tabular-nums" style={{ color: '#38bdf8', marginTop: '0.25rem' }}>{selectedAthlete.sleep} / 5</div>
+                <span className="text-caption" style={{ color: '#34d399' }}>+0.5h vs promedio</span>
               </div>
 
-              <div className="card" style={{ padding: '1.25rem' }}>
-                <span className="text-small-label">Fatiga subjetiva</span>
-                <div className="metric-large tabular-nums" style={{ fontSize: '32px', color: selectedAthlete.fatigue >= 4 ? '#f87171' : '#f59e0b', marginTop: '0.3rem' }}>{selectedAthlete.fatigue} / 5</div>
+              <div className="card" style={{ padding: '20px' }}>
+                <span className="text-label">Fatiga subjetiva</span>
+                <div className="metric-large tabular-nums" style={{ color: selectedAthlete.fatigue >= 4 ? '#f87171' : '#f59e0b', marginTop: '0.25rem' }}>{selectedAthlete.fatigue} / 5</div>
                 <span className="text-caption" style={{ color: selectedAthlete.fatigue >= 4 ? '#f87171' : '#34d399' }}>
                   {selectedAthlete.fatigue >= 4 ? 'Fatiga elevada' : 'Estable'}
                 </span>
               </div>
 
-              <div className="card" style={{ padding: '1.25rem' }}>
-                <span className="text-small-label">Dolor / molestia</span>
-                <div className="metric-large tabular-nums" style={{ fontSize: '32px', color: selectedAthlete.hasPain ? '#f87171' : '#34d399', marginTop: '0.3rem' }}>
+              <div className="card" style={{ padding: '20px' }}>
+                <span className="text-label">Dolor / molestia</span>
+                <div className="metric-large tabular-nums" style={{ color: selectedAthlete.hasPain ? '#f87171' : '#34d399', marginTop: '0.25rem' }}>
                   {selectedAthlete.hasPain ? `${selectedAthlete.painIntensity}/10` : '0/10'}
                 </div>
                 <span className="text-caption" style={{ color: selectedAthlete.hasPain ? '#f87171' : '#34d399' }}>
-                  {selectedAthlete.hasPain ? `${selectedAthlete.painType}` : 'Sin dolor reportado'}
+                  {selectedAthlete.hasPain ? `${selectedAthlete.painType}` : 'Sin dolor'}
                 </span>
               </div>
 
-              <div className="card" style={{ padding: '1.25rem' }}>
-                <span className="text-small-label">Predisposición 1-10</span>
-                <div className="metric-large tabular-nums" style={{ fontSize: '32px', color: '#a78bfa', marginTop: '0.3rem' }}>9 / 10</div>
+              <div className="card" style={{ padding: '20px' }}>
+                <span className="text-label">Disponibilidad 1-10</span>
+                <div className="metric-large tabular-nums" style={{ color: '#a78bfa', marginTop: '0.25rem' }}>9 / 10</div>
                 <span className="text-caption" style={{ color: '#a78bfa' }}>Alta motivación</span>
               </div>
             </div>
 
             {/* Right: Individual Body Map Highlighting - "ZONAS AFECTADAS" */}
-            <div className="card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem', alignItems: 'center' }}>
-              <span className="text-small-label" style={{ color: '#f87171', width: '100%' }}>
-                📍 Zonas afectadas ({selectedAthlete.name})
+            <div className="card" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '1rem', alignItems: 'center' }}>
+              <span className="text-label" style={{ color: '#f87171', width: '100%' }}>
+                Zonas afectadas ({selectedAthlete.name})
               </span>
 
-              <div style={{ backgroundColor: 'rgba(15, 23, 42, 0.6)', padding: '1rem', borderRadius: '12px', width: '100%', display: 'flex', justifyContent: 'center', border: '1px solid rgba(239, 68, 68, 0.2)' }}>
+              <div style={{ backgroundColor: '#0f172a', padding: '0.85rem', borderRadius: '8px', width: '100%', display: 'flex', justifyContent: 'center', border: '1px solid rgba(239, 68, 68, 0.15)' }}>
                 <Body
                   data={selectedAthlete.hasPain && selectedAthlete.painRegion ? [{ slug: selectedAthlete.painRegion, intensity: 3 }] : []}
                   colors={['#ef4444', '#ef4444', '#ef4444']}
@@ -421,11 +412,11 @@ export function WellnessDashboard() {
               </div>
 
               {selectedAthlete.hasPain ? (
-                <div className="text-secondary" style={{ backgroundColor: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239,68,68,0.3)', padding: '0.65rem 0.85rem', borderRadius: '8px', width: '100%', color: '#f87171', fontWeight: 500 }}>
-                  ⚠️ Zona afectada: {selectedAthlete.painType} en {selectedAthlete.painRegion} (Intensidad {selectedAthlete.painIntensity}/10)
+                <div className="text-secondary" style={{ backgroundColor: 'rgba(239, 68, 68, 0.1)', border: '1px solid rgba(239,68,68,0.2)', padding: '0.55rem 0.75rem', borderRadius: '6px', width: '100%', color: '#f87171' }}>
+                  ⚠️ Zona afectada: {selectedAthlete.painType} en {selectedAthlete.painRegion} ({selectedAthlete.painIntensity}/10)
                 </div>
               ) : (
-                <div className="text-secondary" style={{ backgroundColor: 'rgba(16, 185, 129, 0.08)', border: '1px solid rgba(16,185,129,0.2)', padding: '0.65rem 0.85rem', borderRadius: '8px', width: '100%', color: '#34d399', textAlign: 'center' }}>
+                <div className="text-caption" style={{ backgroundColor: 'rgba(16, 185, 129, 0.06)', border: '1px solid rgba(16,185,129,0.15)', padding: '0.55rem 0.75rem', borderRadius: '6px', width: '100%', color: '#34d399', textAlign: 'center' }}>
                   Sin zonas afectadas registradas hoy.
                 </div>
               )}
@@ -434,28 +425,22 @@ export function WellnessDashboard() {
           </div>
 
           {/* Individual 30-Day Trend Chart */}
-          <div className="card" style={{ padding: '1.75rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+          <div className="card" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <div>
               <h3 className="text-card-title" style={{ margin: 0 }}>
-                Histórico de Readiness de {selectedAthlete.name} (últimos 30 días)
+                Histórico de readiness ({selectedAthlete.name})
               </h3>
-              <span className="text-secondary" style={{ color: '#64748b' }}>Tendencia individual de recuperación y descanso</span>
+              <span className="text-caption" style={{ color: '#64748b' }}>Tendencia individual de recuperación</span>
             </div>
 
-            <div style={{ width: '100%', height: '300px' }}>
+            <div style={{ width: '100%', height: '280px' }}>
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={filteredTrendsData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="colorReadinessInd" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#10b981" stopOpacity={0.3}/>
-                      <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
                   <XAxis dataKey="date" stroke="#64748b" fontSize={11} tickLine={false} />
                   <YAxis stroke="#64748b" fontSize={11} tickLine={false} domain={[0, 100]} />
-                  <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderRadius: '12px', color: '#fff', border: '1px solid rgba(255,255,255,0.1)', fontSize: '13px' }} />
-                  <Area type="monotone" dataKey="readiness" name="Readiness Score" stroke="#10b981" strokeWidth={2.5} fillOpacity={1} fill="url(#colorReadinessInd)" />
+                  <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderRadius: '8px', color: '#fff', border: '1px solid rgba(255,255,255,0.08)', fontSize: '13px' }} />
+                  <Area type="monotone" dataKey="readiness" name="Readiness Score" stroke="#10b981" strokeWidth={2} fill="none" />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -468,88 +453,87 @@ export function WellnessDashboard() {
       {/* VISTA GRUPAL / PLANTEL COMPLETO                                           */}
       {/* ========================================================================= */}
       {viewMode === 'team' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
           
           {/* TOP 6 KPI CARDS (Readiness, Sueño, Fatiga, Dolor, Ánimo, Energía) */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '1rem' }}>
             
             {/* Card 1: Readiness */}
-            <div className="card" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-              <span className="text-small-label">Readiness promedio</span>
-              <div className="metric-large tabular-nums" style={{ color: '#10b981' }}>87 <span className="text-caption" style={{ color: '#64748b', fontSize: '13px' }}>/100</span></div>
+            <div className="card" style={{ padding: '20px' }}>
+              <span className="text-label">Readiness promedio</span>
+              <div className="metric-large tabular-nums" style={{ color: '#ffffff', marginTop: '0.25rem' }}>87 <span className="text-caption" style={{ color: '#64748b' }}>/100</span></div>
               <div className="text-caption" style={{ color: '#34d399', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                <TrendingUp size={12} /> +4 ptos vs ayer
+                <TrendingUp size={13} strokeWidth={1.75} /> +4 ptos vs ayer
               </div>
             </div>
 
             {/* Card 2: Sueño */}
-            <div className="card" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-              <span className="text-small-label">Sueño promedio</span>
-              <div className="metric-large tabular-nums" style={{ color: '#38bdf8' }}>4.0 <span className="text-caption" style={{ color: '#64748b', fontSize: '13px' }}>/5</span></div>
+            <div className="card" style={{ padding: '20px' }}>
+              <span className="text-label">Sueño promedio</span>
+              <div className="metric-large tabular-nums" style={{ color: '#ffffff', marginTop: '0.25rem' }}>4.0 <span className="text-caption" style={{ color: '#64748b' }}>/5</span></div>
               <div className="text-caption" style={{ color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                <TrendingUp size={12} /> +0.5 vs ayer (7.8h)
+                <TrendingUp size={13} strokeWidth={1.75} /> +0.5 vs ayer (7.8h)
               </div>
             </div>
 
             {/* Card 3: Fatiga */}
-            <div className="card" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-              <span className="text-small-label">Fatiga promedio</span>
-              <div className="metric-large tabular-nums" style={{ color: '#f59e0b' }}>2.0 <span className="text-caption" style={{ color: '#64748b', fontSize: '13px' }}>/5</span></div>
+            <div className="card" style={{ padding: '20px' }}>
+              <span className="text-label">Fatiga promedio</span>
+              <div className="metric-large tabular-nums" style={{ color: '#ffffff', marginTop: '0.25rem' }}>2.0 <span className="text-caption" style={{ color: '#64748b' }}>/5</span></div>
               <div className="text-caption" style={{ color: '#34d399', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                <TrendingDown size={12} /> -0.3 (Estable)
+                <TrendingDown size={13} strokeWidth={1.75} /> -0.3 (Estable)
               </div>
             </div>
 
             {/* Card 4: Dolor */}
-            <div className="card" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-              <span className="text-small-label">Índice de dolor</span>
-              <div className="metric-large tabular-nums" style={{ color: '#10b981' }}>0.0 <span className="text-caption" style={{ color: '#64748b', fontSize: '13px' }}>/10</span></div>
+            <div className="card" style={{ padding: '20px' }}>
+              <span className="text-label">Índice de dolor</span>
+              <div className="metric-large tabular-nums" style={{ color: '#ffffff', marginTop: '0.25rem' }}>0.0 <span className="text-caption" style={{ color: '#64748b' }}>/10</span></div>
               <div className="text-caption" style={{ color: '#34d399', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                <CheckCircle2 size={12} /> Sin dolor severo
+                <CheckCircle2 size={13} strokeWidth={1.75} /> Sin dolor severo
               </div>
             </div>
 
             {/* Card 5: Estado de Ánimo */}
-            <div className="card" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-              <span className="text-small-label">Estado de ánimo</span>
-              <div className="metric-large tabular-nums" style={{ color: '#a78bfa' }}>4.2 <span className="text-caption" style={{ color: '#64748b', fontSize: '13px' }}>/5</span></div>
+            <div className="card" style={{ padding: '20px' }}>
+              <span className="text-label">Estado de ánimo</span>
+              <div className="metric-large tabular-nums" style={{ color: '#ffffff', marginTop: '0.25rem' }}>4.2 <span className="text-caption" style={{ color: '#64748b' }}>/5</span></div>
               <div className="text-caption" style={{ color: '#a78bfa', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                <TrendingUp size={12} /> Motivación alta
+                <TrendingUp size={13} strokeWidth={1.75} /> Motivación alta
               </div>
             </div>
 
             {/* Card 6: Energía */}
-            <div className="card" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-              <span className="text-small-label">Nivel de energía</span>
-              <div className="metric-large tabular-nums" style={{ color: '#38bdf8' }}>4.0 <span className="text-caption" style={{ color: '#64748b', fontSize: '13px' }}>/5</span></div>
+            <div className="card" style={{ padding: '20px' }}>
+              <span className="text-label">Nivel de energía</span>
+              <div className="metric-large tabular-nums" style={{ color: '#ffffff', marginTop: '0.25rem' }}>4.0 <span className="text-caption" style={{ color: '#64748b' }}>/5</span></div>
               <div className="text-caption" style={{ color: '#38bdf8', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                <BatteryCharging size={12} /> Nivel óptimo
+                <BatteryCharging size={13} strokeWidth={1.75} /> Nivel óptimo
               </div>
             </div>
 
           </div>
 
           {/* TREND CHART CONTAINER WITH FILTERS */}
-          <div className="card" style={{ padding: '1.75rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+          <div className="card" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
               <div>
                 <h3 className="text-card-title" style={{ margin: 0 }}>
                   Tendencia de carga & readiness (últimos 30 días)
                 </h3>
-                <span className="text-secondary" style={{ color: '#64748b' }}>Evolución longitudinal de variables psicofísicas del plantel</span>
+                <span className="text-caption" style={{ color: '#64748b' }}>Evolución longitudinal del plantel</span>
               </div>
 
-              {/* Filters 7d / 30d / Temporada */}
-              <div style={{ display: 'flex', backgroundColor: 'rgba(15, 23, 42, 0.6)', padding: '0.25rem', borderRadius: '8px', gap: '0.2rem', border: '1px solid rgba(255,255,255,0.06)' }}>
+              <div style={{ display: 'flex', backgroundColor: '#0f172a', padding: '0.2rem', borderRadius: '6px', gap: '0.2rem', border: '1px solid rgba(255,255,255,0.06)' }}>
                 {(['7d', '30d', 'season'] as const).map(range => (
                   <button
                     key={range}
                     onClick={() => setTrendRange(range)}
                     className="text-caption"
                     style={{
-                      padding: '0.3rem 0.75rem',
+                      padding: '0.25rem 0.65rem',
                       fontWeight: trendRange === range ? 500 : 400,
-                      borderRadius: '6px', border: 'none',
+                      borderRadius: '4px', border: 'none',
                       backgroundColor: trendRange === range ? '#f59e0b' : 'transparent',
                       color: trendRange === range ? '#000000' : '#94a3b8',
                       cursor: 'pointer'
@@ -561,54 +545,18 @@ export function WellnessDashboard() {
               </div>
             </div>
 
-            {/* Recharts Area Chart */}
-            <div style={{ width: '100%', height: '320px' }}>
+            <div style={{ width: '100%', height: '300px' }}>
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={filteredTrendsData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="colorReadiness" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#10b981" stopOpacity={0.3}/>
-                      <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
-                    </linearGradient>
-                    <linearGradient id="colorSleep" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#38bdf8" stopOpacity={0.2}/>
-                      <stop offset="95%" stopColor="#38bdf8" stopOpacity={0}/>
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
                   <XAxis dataKey="date" stroke="#64748b" fontSize={11} tickLine={false} />
                   <YAxis stroke="#64748b" fontSize={11} tickLine={false} domain={[0, 100]} />
-                  <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderRadius: '10px', color: '#fff', border: '1px solid rgba(255,255,255,0.1)', fontSize: '13px' }} />
-                  <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '10px' }} />
-                  <Area type="monotone" dataKey="readiness" name="Readiness Score" stroke="#10b981" strokeWidth={2.5} fillOpacity={1} fill="url(#colorReadiness)" />
-                  <Area type="monotone" dataKey="sleep" name="Sueño (x20)" stroke="#38bdf8" strokeWidth={2} fillOpacity={1} fill="url(#colorSleep)" />
+                  <Tooltip contentStyle={{ backgroundColor: '#0f172a', borderRadius: '8px', color: '#fff', border: '1px solid rgba(255,255,255,0.08)', fontSize: '13px' }} />
+                  <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
+                  <Area type="monotone" dataKey="readiness" name="Readiness Score" stroke="#10b981" strokeWidth={2} fill="none" />
+                  <Area type="monotone" dataKey="sleep" name="Sueño" stroke="#38bdf8" strokeWidth={2} fill="none" />
                 </AreaChart>
               </ResponsiveContainer>
-            </div>
-          </div>
-
-          {/* STAFF AI INSIGHTS BANNER */}
-          <div className="card" style={{ borderColor: 'rgba(245, 158, 11, 0.2)', padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-              <Sparkles size={18} color="#f59e0b" />
-              <div>
-                <h3 className="text-card-title" style={{ margin: 0, color: '#f59e0b' }}>Inteligencia artificial para el staff</h3>
-                <span className="text-secondary" style={{ color: '#64748b' }}>Resumen diagnóstico automático del plantel hoy</span>
-              </div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>
-              {[
-                { title: 'Alta fatiga acumulada', desc: 'Tres jugadores (M. Rossi, J. C. Mallía, T. Lavanini) presentan fatiga mayor a 4.' },
-                { title: 'Calidad de sueño', desc: 'La calidad de descanso del plantel disminuyó un 12% en los últimos 3 días.' },
-                { title: 'Molestia reportada', desc: 'Dos atletas reportaron nueva molestia localizada en isquiotibiales y rodilla.' },
-                { title: 'Nivel de recuperación', desc: 'El Readiness general del Plantel Superior mejoró 6% respecto a la semana pasada.' }
-              ].map((ins, idx) => (
-                <div key={idx} style={{ backgroundColor: 'rgba(15, 23, 42, 0.5)', border: '1px solid rgba(255,255,255,0.05)', borderRadius: '10px', padding: '0.85rem 1rem', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                  <span className="text-secondary" style={{ fontWeight: 600, color: '#f59e0b' }}>{ins.title}</span>
-                  <span className="text-secondary" style={{ color: '#94a3b8' }}>{ins.desc}</span>
-                </div>
-              ))}
             </div>
           </div>
 
@@ -616,12 +564,12 @@ export function WellnessDashboard() {
           <div style={{ display: 'grid', gridTemplateColumns: '2.2fr 1.2fr', gap: '1.5rem' }} className="responsive-dashboard-grid">
             
             {/* Left: Roster Table */}
-            <div className="card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            <div className="card" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               <div>
                 <h3 className="text-card-title" style={{ margin: 0 }}>
                   Semáforo de estado del plantel ({MOCK_ATHLETES_ROSTER.length} atletas)
                 </h3>
-                <span className="text-secondary" style={{ color: '#64748b' }}>Hacé click en cualquier jugador para ver su perfil e IA individual</span>
+                <span className="text-caption" style={{ color: '#64748b' }}>Hacé click en cualquier jugador para ver su perfil individual</span>
               </div>
 
               <div style={{ overflowX: 'auto' }}>
@@ -648,27 +596,27 @@ export function WellnessDashboard() {
                           }}
                           style={{ cursor: 'pointer' }}
                         >
-                          <td style={{ fontWeight: 500, color: '#f59e0b' }}>{ath.name}</td>
+                          <td style={{ fontWeight: 500, color: '#ffffff' }}>{ath.name}</td>
                           <td style={{ color: '#94a3b8' }}>{ath.position}</td>
-                          <td className="tabular-nums" style={{ fontWeight: 600, color: ath.readinessScore >= 80 ? '#34d399' : ath.readinessScore >= 60 ? '#f59e0b' : '#f87171' }}>
+                          <td className="tabular-nums" style={{ fontWeight: 500, color: ath.readinessScore >= 80 ? '#34d399' : ath.readinessScore >= 60 ? '#f59e0b' : '#f87171' }}>
                             {ath.readinessScore} /100
                           </td>
                           <td className="tabular-nums">{ath.sleep}/5</td>
                           <td className="tabular-nums">{ath.fatigue}/5</td>
                           <td>
                             {ath.hasPain ? (
-                              <span style={{ color: '#f87171', fontWeight: 500 }}>⚠️ {ath.painType} ({ath.painIntensity}/10)</span>
+                              <span style={{ color: '#f87171' }}>⚠️ {ath.painType} ({ath.painIntensity}/10)</span>
                             ) : (
                               <span style={{ color: '#34d399' }}>Sin dolor</span>
                             )}
                           </td>
                           <td>
                             <span style={{
-                              padding: '0.25rem 0.65rem', borderRadius: '6px', fontSize: '11px', fontWeight: 500,
-                              backgroundColor: ath.riskStatus === 'optimal' ? 'rgba(16,185,129,0.12)' : ath.riskStatus === 'moderate' ? 'rgba(245,158,11,0.12)' : 'rgba(239,68,68,0.12)',
+                              padding: '0.2rem 0.55rem', borderRadius: '4px', fontSize: '11px', fontWeight: 500,
+                              backgroundColor: ath.riskStatus === 'optimal' ? 'rgba(16,185,129,0.1)' : ath.riskStatus === 'moderate' ? 'rgba(245,158,11,0.1)' : 'rgba(239,68,68,0.1)',
                               color: ath.riskStatus === 'optimal' ? '#34d399' : ath.riskStatus === 'moderate' ? '#f59e0b' : '#f87171'
                             }}>
-                              {ath.riskStatus === 'optimal' ? '🟢 Listo' : ath.riskStatus === 'moderate' ? '🟡 Precaución' : '🔴 Riesgo / Restringido'}
+                              {ath.riskStatus === 'optimal' ? '🟢 Listo' : ath.riskStatus === 'moderate' ? '🟡 Precaución' : '🔴 Riesgo'}
                             </span>
                           </td>
                         </tr>
@@ -680,13 +628,13 @@ export function WellnessDashboard() {
             </div>
 
             {/* Right: Automated Risk Alerts Widget */}
-            <div className="card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', borderBottom: '1px solid rgba(255,255,255,0.06)', paddingBottom: '0.75rem' }}>
-                <ShieldAlert size={18} color="#f87171" />
+            <div className="card" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', borderBottom: '1px solid rgba(255,255,255,0.05)', paddingBottom: '0.65rem' }}>
+                <ShieldAlert size={18} strokeWidth={1.75} color="#f87171" />
                 <h3 className="text-card-title" style={{ margin: 0 }}>Alertas de riesgo</h3>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
                 {[
                   { title: 'Alta fatiga acumulada', text: 'Mateo Rossi reporta 4/5 de fatiga consecutiva.', color: '#f59e0b' },
                   { title: 'Sueño deficiente', text: 'Juan Cruz Mallía durmió < 5 horas anoche.', color: '#f87171' },
@@ -694,8 +642,8 @@ export function WellnessDashboard() {
                   { title: 'Riesgo de sobrecarga', text: 'Tomás Lavanini suma 3 días con fatiga en aumento.', color: '#f59e0b' }
                 ].map((alt, idx) => (
                   <div key={idx} style={{
-                    backgroundColor: 'rgba(15, 23, 42, 0.6)', borderLeft: `3px solid ${alt.color}`,
-                    padding: '0.75rem 0.9rem', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '0.2rem'
+                    backgroundColor: '#0f172a', borderLeft: `3px solid ${alt.color}`,
+                    padding: '0.65rem 0.85rem', borderRadius: '6px', display: 'flex', flexDirection: 'column', gap: '0.15rem'
                   }}>
                     <span className="text-secondary" style={{ fontWeight: 500, color: alt.color }}>{alt.title}</span>
                     <span className="text-caption" style={{ color: '#cbd5e1' }}>{alt.text}</span>
