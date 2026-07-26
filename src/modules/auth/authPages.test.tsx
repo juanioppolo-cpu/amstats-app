@@ -54,6 +54,21 @@ afterEach(() => {
 });
 
 describe('auth pages', () => {
+  it('renders the login with its production visual structure', () => {
+    const value = authValue();
+    const { container } = render(
+      <AuthContext.Provider value={value}>
+        <LoginPage />
+      </AuthContext.Provider>,
+    );
+
+    expect(container.querySelector('.login-card')).toBeInTheDocument();
+    expect(container.querySelector('.login-form')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Sign in' })).toHaveClass(
+      'login-submit',
+    );
+  });
+
   it('accepts one invitation operation for a PKCE code in StrictMode', async () => {
     supabase.auth.exchangeCodeForSession.mockResolvedValue({ error: null });
     supabase.auth.getUser.mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null });

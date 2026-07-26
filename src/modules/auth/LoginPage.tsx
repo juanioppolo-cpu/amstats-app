@@ -29,26 +29,66 @@ export function LoginPage() {
 
   return (
     <main className="login-page">
-      <section className="card" aria-labelledby="login-title">
-        <h1 id="login-title">Sign in to AMS</h1>
-        <form onSubmit={handleSubmit}>
-          <label htmlFor="login-email">Email</label>
-          <input id="login-email" name="email" type="email" autoComplete="email" required />
-          <label htmlFor="login-password">Password</label>
-          <input
-            id="login-password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-          />
+      <div className="login-page__glow" aria-hidden="true" />
+      <section className="card login-card" aria-labelledby="login-title">
+        <div className="login-brand" aria-label="AMS">
+          <span className="login-brand__mark" aria-hidden="true">
+            AM
+          </span>
+          <span className="login-brand__name">AMS</span>
+        </div>
+
+        <header className="login-card__header">
+          <span className="production-eyebrow">Secure access</span>
+          <h1 id="login-title">Sign in to AMS</h1>
+          <p>
+            Use the credentials assigned to your organization to continue.
+          </p>
+        </header>
+
+        <form className="login-form" onSubmit={handleSubmit}>
+          <div className="login-field">
+            <label htmlFor="login-email">Email</label>
+            <input
+              id="login-email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              placeholder="name@organization.com"
+              required
+            />
+          </div>
+
+          <div className="login-field">
+            <label htmlFor="login-password">Password</label>
+            <input
+              id="login-password"
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              placeholder="Enter your password"
+              required
+            />
+          </div>
+
           {hasError && (
-            <p role="alert">Invalid email or password. Please try again.</p>
+            <p className="login-error" role="alert">
+              Invalid email or password. Please try again.
+            </p>
           )}
-          <button type="submit" disabled={isSubmitting}>
+
+          <button
+            className="login-submit"
+            type="submit"
+            disabled={isSubmitting}
+          >
             {isSubmitting ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
+
+        <p className="login-card__footer">
+          Protected access · Sessions are encrypted and isolated per device.
+        </p>
       </section>
     </main>
   );
