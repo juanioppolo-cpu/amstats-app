@@ -83,16 +83,36 @@ production build.
 
 ## Database lint, advisors, and restore
 
-`supabase db lint --local --level warning` returned no schema errors.
-`supabase db advisors --local --type all --level info --fail-on error` returned
-17 informational findings and no warning or error:
+`supabase db lint --local --level warning` returned no schema errors. The
+Advisors checkpoint was run after the final database reset and pgTAP pass with:
 
-- 16 unused-index notices. The deterministic fixture workload is intentionally
-  too small to exercise production access paths; the indexes are retained for
-  the documented tenant and roster queries.
-- One `rls_enabled_no_policy` notice for the internal invitation-team junction.
-  This is intentional deny-by-default behavior: clients have no direct policy
-  and access is mediated by the audited invitation commands.
+```powershell
+npx supabase db advisors --local --type all --level info --fail-on error
+```
+
+That checkpoint returned informational findings only, with no warning or error.
+The exact number of `unused_index` notices is deliberately not release
+evidence: those notices depend on statistics and on whether the checkpoint runs
+before or after pgTAP or browser traffic. A review replay after reset and again
+after pgTAP confirmed that their count changes with workload while severity
+remains informational.
+
+For a reproducible review, preserve the checkpoint labels and sequence:
+
+```powershell
+npx supabase db reset
+npx supabase db advisors --local --type all --level info --fail-on error
+# Record as: post-reset, pre-test workload.
+npm run test:db
+npx supabase db advisors --local --type all --level info --fail-on error
+# Record as: post-pgTAP workload.
+```
+
+Compare severity and finding categories between checkpoints, not the volatile
+unused-index total. The one non-index finding at the verified checkpoint was
+`rls_enabled_no_policy` for the internal invitation-team junction. This is
+intentional deny-by-default behavior: clients have no direct policy and access
+is mediated by the audited invitation commands.
 
 Hosted Security and Performance Advisors were not run because no hosted project
 was linked. They remain a required rollout gate in the environment runbook.
@@ -104,6 +124,111 @@ disposable database. Source and restored counts matched for 12 public tables,
 Supabase stack was stopped, and port 4173 was confirmed free. This validates
 the local logical restore mechanism only; it is not evidence of a hosted backup
 or point-in-time recovery.
+
+The following procedure reproduces that local-only rehearsal. It discovers the
+container-local restore role without printing it, validates every generated
+target name, refuses to overwrite an existing database, and removes only the
+exact disposable database and dump in `finally`. It emits structural counts
+only, never fixture identities.
+
+```powershell
+$projectLabel = 'ams-production-foundation'
+$stamp = Get-Date -Format 'yyyyMMddHHmmss'
+$restoreDatabase = "ams_restore_$stamp"
+$containerDump = "/tmp/$restoreDatabase.dump"
+
+if ($restoreDatabase -notmatch '^ams_restore_[0-9]{14}$') {
+  throw 'Invalid disposable database name'
+}
+if ($containerDump -ne "/tmp/$restoreDatabase.dump") {
+  throw 'Invalid disposable dump path'
+}
+
+npx supabase db start
+if ($LASTEXITCODE -ne 0) { throw 'Local database did not start' }
+
+$containers = docker ps `
+  --filter "label=com.supabase.cli.project=$projectLabel" `
+  --format '{{.Names}}'
+$dbContainer = $containers | Where-Object { $_ -like 'supabase_db_*' }
+if (($dbContainer | Measure-Object).Count -ne 1) {
+  throw 'Expected exactly one local database container'
+}
+
+$restoreRole = (docker exec $dbContainer printenv POSTGRES_USER).Trim()
+if ($restoreRole -notmatch '^[a-z_][a-z0-9_]*$') {
+  throw 'Invalid container-local restore role'
+}
+$isSuperuser = docker exec $dbContainer psql -U $restoreRole -d postgres `
+  -At -c 'select usesuper from pg_user where usename = current_user'
+if ($isSuperuser.Trim() -ne 't') {
+  throw 'The container-local restore role is not privileged for a full dump'
+}
+
+$existing = docker exec $dbContainer psql -U $restoreRole -d postgres `
+  -At -c "select count(*) from pg_database where datname = '$restoreDatabase'"
+if ($existing.Trim() -ne '0') {
+  throw 'Disposable database already exists; refusing to overwrite it'
+}
+
+try {
+  docker exec $dbContainer pg_dump -U $restoreRole -d postgres `
+    -Fc -f $containerDump
+  if ($LASTEXITCODE -ne 0) { throw 'Logical dump failed' }
+  docker exec $dbContainer test -f $containerDump
+  if ($LASTEXITCODE -ne 0) { throw 'Logical dump was not created' }
+
+  docker exec $dbContainer psql -U $restoreRole -d postgres `
+    -v ON_ERROR_STOP=1 -c "create database $restoreDatabase"
+  if ($LASTEXITCODE -ne 0) { throw 'Disposable database creation failed' }
+
+  docker exec $dbContainer pg_restore -U $restoreRole `
+    --no-owner --no-privileges --exit-on-error `
+    -d $restoreDatabase $containerDump
+  if ($LASTEXITCODE -ne 0) { throw 'Logical restore failed' }
+
+  $validationSql = @'
+select json_build_object(
+  'public_tables', (
+    select count(*) from information_schema.tables
+    where table_schema = 'public' and table_type = 'BASE TABLE'
+  ),
+  'auth_fixtures', (select count(*) from auth.users),
+  'organizations', (select count(*) from public.organizations),
+  'memberships', (select count(*) from public.organization_memberships),
+  'players', (select count(*) from public.players),
+  'migrations', (
+    select count(*) from supabase_migrations.schema_migrations
+  )
+);
+'@
+  $source = docker exec $dbContainer psql -U $restoreRole -d postgres `
+    -At -c $validationSql
+  $restored = docker exec $dbContainer psql -U $restoreRole `
+    -d $restoreDatabase -At -c $validationSql
+  if ($LASTEXITCODE -ne 0 -or $source.Trim() -ne $restored.Trim()) {
+    throw 'Restored structural counts do not match the source'
+  }
+  Write-Output $restored
+}
+finally {
+  $existsNow = docker exec $dbContainer psql -U $restoreRole -d postgres `
+    -At -c "select count(*) from pg_database where datname = '$restoreDatabase'"
+  if ($existsNow.Trim() -eq '1') {
+    docker exec $dbContainer psql -U $restoreRole -d postgres `
+      -v ON_ERROR_STOP=1 -c "drop database $restoreDatabase with (force)"
+  }
+  docker exec $dbContainer test -f $containerDump
+  if ($LASTEXITCODE -eq 0) {
+    docker exec $dbContainer rm -f -- $containerDump
+  }
+  npx supabase stop
+}
+```
+
+This procedure is intentionally separate from the hosted backup restore
+rehearsal in `bootstrap-and-environments.md`. It does not validate hosted
+backup retention, point-in-time recovery, platform audit records, RTO, or RPO.
 
 ## Dependency and residual-risk decisions
 

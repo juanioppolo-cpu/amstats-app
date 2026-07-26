@@ -17,6 +17,7 @@ export default defineConfig({
     ],
     clearMocks: true,
     restoreMocks: true,
+    // Bound jsdom fan-out to avoid CPU oversubscription and CI timeout flakes.
     maxWorkers: 4,
   },
 });
