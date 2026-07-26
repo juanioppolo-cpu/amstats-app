@@ -26,15 +26,21 @@ function user(id: string): User {
 
 function createClient(options: {
   getUser: () => Promise<{ data: { user: User | null }; error: Error | null }>;
+  onAuthStateChange?: (notifySignedIn: () => void) => void;
+  signInWithPassword?: () => Promise<{ error: Error | null }>;
   signOut?: () => Promise<{ error: Error | null }>;
 }) {
   return {
     auth: {
       getUser: options.getUser,
-      onAuthStateChange: () => ({
-        data: { subscription: { unsubscribe: vi.fn() } },
-      }),
-      signInWithPassword: vi.fn(),
+      onAuthStateChange: (callback: (event: string) => void) => {
+        options.onAuthStateChange?.(() => callback('SIGNED_IN'));
+        return {
+          data: { subscription: { unsubscribe: vi.fn() } },
+        };
+      },
+      signInWithPassword:
+        options.signInWithPassword ?? vi.fn(async () => ({ error: null })),
       signOut: options.signOut ?? (async () => ({ error: null })),
     },
   } as unknown as SupabaseClient<Database>;
@@ -57,6 +63,67 @@ afterEach(() => {
 });
 
 describe('AuthProvider', () => {
+  it('serializes sign-in reloads and retries one transient session bootstrap failure', async () => {
+    vi.useFakeTimers();
+    let notifySignedIn = () => {};
+    const getUser = vi.fn(async () => ({
+      data: { user: user('user-a') },
+      error: null,
+    }));
+    const signInWithPassword = vi.fn(async () => {
+      notifySignedIn();
+      return { error: null };
+    });
+    const client = createClient({
+      getUser,
+      onAuthStateChange: (notify) => {
+        notifySignedIn = notify;
+      },
+      signInWithPassword,
+    });
+    const getActiveMemberships = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('transient unauthorized response'))
+      .mockResolvedValueOnce([
+        {
+          id: 'membership-a',
+          organizationId: 'org-a',
+          organizationName: 'Org A',
+          roles: ['owner'],
+        },
+      ]);
+    const gateway = createGateway(getActiveMemberships);
+    const queryClient = new QueryClient();
+    let auth!: ReturnType<typeof useAuth>;
+
+    const view = render(
+      <QueryClientProvider client={queryClient}>
+        <AuthProvider client={client} gateway={gateway}>
+          <Harness onValue={(value) => { auth = value; }} />
+        </AuthProvider>
+      </QueryClientProvider>,
+    );
+
+    await act(async () => {
+      await auth.signIn('user-a@example.com', 'correct-password');
+    });
+
+    expect(getUser).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await vi.runAllTimersAsync();
+    });
+
+    expect(signInWithPassword).toHaveBeenCalledTimes(1);
+    expect(getActiveMemberships).toHaveBeenCalledTimes(2);
+    expect(auth.session).toMatchObject({
+      status: 'active',
+      userId: 'user-a',
+      activeOrganizationId: 'org-a',
+    });
+    view.unmount();
+  });
+
   it('keeps a signed-out session when a reload started before logout resolves', async () => {
     vi.useFakeTimers();
     const staleUser = deferred<{ data: { user: User | null }; error: Error | null }>();

@@ -21,6 +21,7 @@ interface AuthProviderProps extends PropsWithChildren {
 }
 
 const signedOutSession: AppSession = { status: 'signed-out' };
+const sessionBootstrapRetryDelayMs = 150;
 
 export function AuthProvider({ children, client, gateway }: AuthProviderProps) {
   const queryClient = useQueryClient();
@@ -34,6 +35,7 @@ export function AuthProvider({ children, client, gateway }: AuthProviderProps) {
   );
   const activeUserId = useRef<string | null>(null);
   const sessionEpoch = useRef(0);
+  const reloadTimer = useRef<number | null>(null);
   const [session, setSession] = useState<AppSession>(signedOutSession);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<Error | null>(null);
@@ -64,7 +66,17 @@ export function AuthProvider({ children, client, gateway }: AuthProviderProps) {
     activeUserId.current = user.id;
 
     try {
-      const appSession = await loadAppSession(authGateway, user);
+      let appSession: AppSession;
+      try {
+        appSession = await loadAppSession(authGateway, user);
+      } catch {
+        await new Promise<void>((resolve) => {
+          window.setTimeout(resolve, sessionBootstrapRetryDelayMs);
+        });
+        if (!isCurrent()) return;
+        appSession = await loadAppSession(authGateway, user);
+      }
+
       if (isCurrent()) {
         setSession(appSession);
       }
@@ -84,22 +96,34 @@ export function AuthProvider({ children, client, gateway }: AuthProviderProps) {
     }
   }, [authGateway, queryClient, supabase]);
 
-  useEffect(() => {
-    const loadSessionTimeout = window.setTimeout(() => {
+  const scheduleReload = useCallback(() => {
+    if (reloadTimer.current !== null) {
+      window.clearTimeout(reloadTimer.current);
+    }
+
+    reloadTimer.current = window.setTimeout(() => {
+      reloadTimer.current = null;
       void reloadSession();
     }, 0);
+  }, [reloadSession]);
+
+  useEffect(() => {
+    scheduleReload();
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(() => {
-      void reloadSession();
+      scheduleReload();
     });
 
     return () => {
       sessionEpoch.current += 1;
-      window.clearTimeout(loadSessionTimeout);
+      if (reloadTimer.current !== null) {
+        window.clearTimeout(reloadTimer.current);
+        reloadTimer.current = null;
+      }
       subscription.unsubscribe();
     };
-  }, [reloadSession, supabase]);
+  }, [scheduleReload, supabase]);
 
   const signIn = useCallback(
     async (email: string, password: string) => {
@@ -110,9 +134,8 @@ export function AuthProvider({ children, client, gateway }: AuthProviderProps) {
       if (signInError) {
         throw signInError;
       }
-      await reloadSession();
     },
-    [reloadSession, supabase],
+    [supabase],
   );
 
   const signOut = useCallback(async () => {
