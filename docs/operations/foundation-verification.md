@@ -136,6 +136,20 @@ $projectLabel = 'ams-production-foundation'
 $stamp = Get-Date -Format 'yyyyMMddHHmmss'
 $restoreDatabase = "ams_restore_$stamp"
 $containerDump = "/tmp/$restoreDatabase.dump"
+$expectedBaseline = [ordered]@{
+  public_tables = 12
+  auth_fixtures = 9
+  organizations = 2
+  memberships = 8
+  players = 2
+  migrations = 7
+}
+$stackStartAttempted = $false
+$stackStarted = $false
+$dumpAttempted = $false
+$databaseCreationAttempted = $false
+$dbContainer = $null
+$restoreRole = $null
 
 if ($restoreDatabase -notmatch '^ams_restore_[0-9]{14}$') {
   throw 'Invalid disposable database name'
@@ -144,40 +158,47 @@ if ($containerDump -ne "/tmp/$restoreDatabase.dump") {
   throw 'Invalid disposable dump path'
 }
 
-npx supabase db start
-if ($LASTEXITCODE -ne 0) { throw 'Local database did not start' }
-
-$containers = docker ps `
-  --filter "label=com.supabase.cli.project=$projectLabel" `
-  --format '{{.Names}}'
-$dbContainer = $containers | Where-Object { $_ -like 'supabase_db_*' }
-if (($dbContainer | Measure-Object).Count -ne 1) {
-  throw 'Expected exactly one local database container'
-}
-
-$restoreRole = (docker exec $dbContainer printenv POSTGRES_USER).Trim()
-if ($restoreRole -notmatch '^[a-z_][a-z0-9_]*$') {
-  throw 'Invalid container-local restore role'
-}
-$isSuperuser = docker exec $dbContainer psql -U $restoreRole -d postgres `
-  -At -c 'select usesuper from pg_user where usename = current_user'
-if ($isSuperuser.Trim() -ne 't') {
-  throw 'The container-local restore role is not privileged for a full dump'
-}
-
-$existing = docker exec $dbContainer psql -U $restoreRole -d postgres `
-  -At -c "select count(*) from pg_database where datname = '$restoreDatabase'"
-if ($existing.Trim() -ne '0') {
-  throw 'Disposable database already exists; refusing to overwrite it'
-}
-
 try {
+  $stackStartAttempted = $true
+  npx supabase db start
+  if ($LASTEXITCODE -ne 0) { throw 'Local database did not start' }
+  $stackStarted = $true
+
+  npx supabase db reset
+  if ($LASTEXITCODE -ne 0) { throw 'Local baseline reset failed' }
+
+  $containers = docker ps `
+    --filter "label=com.supabase.cli.project=$projectLabel" `
+    --format '{{.Names}}'
+  $dbContainer = $containers | Where-Object { $_ -like 'supabase_db_*' }
+  if (($dbContainer | Measure-Object).Count -ne 1) {
+    throw 'Expected exactly one local database container'
+  }
+
+  $restoreRole = (docker exec $dbContainer printenv POSTGRES_USER).Trim()
+  if ($restoreRole -notmatch '^[a-z_][a-z0-9_]*$') {
+    throw 'Invalid container-local restore role'
+  }
+  $isSuperuser = docker exec $dbContainer psql -U $restoreRole -d postgres `
+    -At -c 'select usesuper from pg_user where usename = current_user'
+  if ($isSuperuser.Trim() -ne 't') {
+    throw 'The container-local restore role cannot perform a full dump'
+  }
+
+  $existing = docker exec $dbContainer psql -U $restoreRole -d postgres `
+    -At -c "select count(*) from pg_database where datname = '$restoreDatabase'"
+  if ($existing.Trim() -ne '0') {
+    throw 'Disposable database already exists; refusing to overwrite it'
+  }
+
+  $dumpAttempted = $true
   docker exec $dbContainer pg_dump -U $restoreRole -d postgres `
     -Fc -f $containerDump
   if ($LASTEXITCODE -ne 0) { throw 'Logical dump failed' }
   docker exec $dbContainer test -f $containerDump
   if ($LASTEXITCODE -ne 0) { throw 'Logical dump was not created' }
 
+  $databaseCreationAttempted = $true
   docker exec $dbContainer psql -U $restoreRole -d postgres `
     -v ON_ERROR_STOP=1 -c "create database $restoreDatabase"
   if ($LASTEXITCODE -ne 0) { throw 'Disposable database creation failed' }
@@ -204,27 +225,56 @@ select json_build_object(
 '@
   $source = docker exec $dbContainer psql -U $restoreRole -d postgres `
     -At -c $validationSql
+  if ($LASTEXITCODE -ne 0) { throw 'Source baseline query failed' }
   $restored = docker exec $dbContainer psql -U $restoreRole `
     -d $restoreDatabase -At -c $validationSql
-  if ($LASTEXITCODE -ne 0 -or $source.Trim() -ne $restored.Trim()) {
-    throw 'Restored structural counts do not match the source'
+  if ($LASTEXITCODE -ne 0) { throw 'Restored baseline query failed' }
+
+  foreach ($checkpoint in ([ordered]@{
+    source = $source
+    restored = $restored
+  }).GetEnumerator()) {
+    $actual = $checkpoint.Value | ConvertFrom-Json
+    foreach ($metric in $expectedBaseline.GetEnumerator()) {
+      if ([int]$actual.($metric.Key) -ne $metric.Value) {
+        throw "$($checkpoint.Key) baseline mismatch for $($metric.Key)"
+      }
+    }
   }
   Write-Output $restored
 }
 finally {
-  $existsNow = docker exec $dbContainer psql -U $restoreRole -d postgres `
-    -At -c "select count(*) from pg_database where datname = '$restoreDatabase'"
-  if ($existsNow.Trim() -eq '1') {
-    docker exec $dbContainer psql -U $restoreRole -d postgres `
-      -v ON_ERROR_STOP=1 -c "drop database $restoreDatabase with (force)"
+  if ($databaseCreationAttempted -and $dbContainer -and $restoreRole) {
+    $existsNow = docker exec $dbContainer psql -U $restoreRole -d postgres `
+      -At -c "select count(*) from pg_database where datname = '$restoreDatabase'"
+    if ($existsNow.Trim() -eq '1') {
+      docker exec $dbContainer psql -U $restoreRole -d postgres `
+        -v ON_ERROR_STOP=1 -c "drop database $restoreDatabase with (force)"
+    }
   }
-  docker exec $dbContainer test -f $containerDump
-  if ($LASTEXITCODE -eq 0) {
-    docker exec $dbContainer rm -f -- $containerDump
+  if ($dumpAttempted -and $dbContainer) {
+    docker exec $dbContainer test -f $containerDump
+    if ($LASTEXITCODE -eq 0) {
+      docker exec $dbContainer rm -f -- $containerDump
+    }
   }
-  npx supabase stop
+  if ($stackStartAttempted) {
+    npx supabase stop
+  }
 }
 ```
+
+The expected baseline is part of this release evidence. A legitimate migration
+or seed change that alters any metric must update the expected values in the
+same reviewed change; otherwise the rehearsal fails instead of blessing a
+contaminated or stale source.
+
+Review validation inserted one additional non-identifying player record before
+running the procedure. The mandatory reset removed it, and both source and
+restored checkpoints matched the expected baseline. A separate injected
+exception immediately after a successful start exercised the outer `finally`;
+the stack stopped and post-checks found neither the generated database nor the
+dump.
 
 This procedure is intentionally separate from the hosted backup restore
 rehearsal in `bootstrap-and-environments.md`. It does not validate hosted
