@@ -21,6 +21,11 @@ dist-ssr
 bootstrap-output*.json
 bootstrap-owner-output*.json
 
+# Playwright authentication and run artifacts
+playwright/.auth/
+test-results/
+playwright-report/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

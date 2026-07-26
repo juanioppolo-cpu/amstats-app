@@ -2,8 +2,8 @@ begin;
 select plan(23);
 
 create function pg_temp.audit_event_count(
-  target_action text,
-  target_id text
+  requested_action text,
+  requested_target_id text
 )
 returns bigint
 language sql
@@ -13,8 +13,8 @@ set search_path = ''
 as $$
   select pg_catalog.count(*)
   from public.audit_log event
-  where event.action = target_action
-    and event.target_id = target_id;
+  where event.action = requested_action
+    and event.target_id = requested_target_id;
 $$;
 
 create function pg_temp.invitation_acceptance_is_complete(
