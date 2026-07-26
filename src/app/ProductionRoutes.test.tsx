@@ -1,12 +1,21 @@
+import {
+  QueryClient,
+  QueryClientProvider,
+  onlineManager,
+} from '@tanstack/react-query';
 import { cleanup, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AuthContext, type AuthContextValue } from '@/modules/auth/authContext';
 import type { AppSession } from '@/modules/auth/auth.types';
 import type { OrganizationRole } from '@/modules/organizations/organization.types';
 import { ProductionRoutes } from './ProductionApp';
 
-afterEach(cleanup);
+beforeEach(() => onlineManager.setOnline(false));
+afterEach(() => {
+  cleanup();
+  onlineManager.setOnline(true);
+});
 
 const activeSession = (roles: OrganizationRole[]): AppSession => ({
   status: 'active',
@@ -20,6 +29,9 @@ const activeSession = (roles: OrganizationRole[]): AppSession => ({
 });
 
 function renderRoute(path: string, session: AppSession) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
   const authValue: AuthContextValue = {
     session,
     isLoading: false,
@@ -30,11 +42,13 @@ function renderRoute(path: string, session: AppSession) {
   };
 
   return render(
-    <AuthContext.Provider value={authValue}>
-      <MemoryRouter initialEntries={[path]}>
-        <ProductionRoutes />
-      </MemoryRouter>
-    </AuthContext.Provider>,
+    <QueryClientProvider client={queryClient}>
+      <AuthContext.Provider value={authValue}>
+        <MemoryRouter initialEntries={[path]}>
+          <ProductionRoutes />
+        </MemoryRouter>
+      </AuthContext.Provider>
+    </QueryClientProvider>,
   );
 }
 
@@ -61,23 +75,74 @@ describe('ProductionRoutes authorization wiring', () => {
   });
 
   it.each([
-    ['/admin/roster', 'roster.manage'],
-    ['/admin/members', 'members.manage'],
-    ['/admin/organization', 'organization.update'],
-    ['/audit', 'audit.read'],
-  ])('enforces the configured capability for %s (%s)', async (path) => {
-    renderRoute(path, activeSession(['player']));
+    {
+      path: '/admin/roster',
+      capability: 'roster.manage',
+      roles: ['coach'] as OrganizationRole[],
+      expectedHeading: 'Administrar plantel',
+    },
+    {
+      path: '/admin/roster',
+      capability: 'roster.manage',
+      roles: ['owner'] as OrganizationRole[],
+      expectedHeading: 'Administrar plantel',
+    },
+    {
+      path: '/admin/members',
+      capability: 'members.manage',
+      roles: ['coach'] as OrganizationRole[],
+      expectedHeading: '403 Forbidden',
+    },
+    {
+      path: '/admin/members',
+      capability: 'members.manage',
+      roles: ['owner'] as OrganizationRole[],
+      expectedHeading: 'Miembros',
+    },
+    {
+      path: '/admin/organization',
+      capability: 'organization.update',
+      roles: ['coach'] as OrganizationRole[],
+      expectedHeading: '403 Forbidden',
+    },
+    {
+      path: '/admin/organization',
+      capability: 'organization.update',
+      roles: ['owner'] as OrganizationRole[],
+      expectedCurrentLink: 'Organización',
+    },
+    {
+      path: '/audit',
+      capability: 'audit.read',
+      roles: ['coach'] as OrganizationRole[],
+      expectedHeading: '403 Forbidden',
+    },
+    {
+      path: '/audit',
+      capability: 'audit.read',
+      roles: ['owner'] as OrganizationRole[],
+      expectedHeading: 'Auditoría',
+    },
+  ])(
+    'requires $capability at $path for $roles',
+    async (accessCase) => {
+      const { path, roles } = accessCase;
+      renderRoute(path, activeSession(roles));
 
-    expect(
-      await screen.findByRole('heading', { name: '403 Forbidden' }),
-    ).toBeInTheDocument();
-  });
+      if ('expectedHeading' in accessCase) {
+        expect(
+          await screen.findByRole('heading', {
+            name: accessCase.expectedHeading,
+          }),
+        ).toBeInTheDocument();
+        return;
+      }
 
-  it('allows an owner through the audit capability boundary', async () => {
-    renderRoute('/audit', activeSession(['owner']));
-
-    expect(
-      await screen.findByRole('heading', { name: 'Auditoría' }),
-    ).toBeInTheDocument();
-  });
+      expect(
+        await screen.findByRole('link', {
+          name: accessCase.expectedCurrentLink,
+        }),
+      ).toHaveAttribute('aria-current', 'page');
+    },
+  );
 });
