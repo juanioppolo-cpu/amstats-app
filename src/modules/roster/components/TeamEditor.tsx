@@ -10,31 +10,37 @@ interface TeamEditorProps {
 
 export function TeamEditor({ organizationId, onSubmit }: TeamEditorProps) {
   const [name, setName] = useState('');
-  const [sport, setSport] = useState<Team['sport']>('rugby');
+  const [sport, setSport] = useState('rugby');
   const [category, setCategory] = useState('');
-  const [errors, setErrors] = useState<Partial<Record<'name' | 'category', string>>>({});
+  const [errors, setErrors] = useState<Partial<Record<'name' | 'sport' | 'category', string>>>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (isSubmitting) return;
-    const input: TeamEditorInput = {
-      organizationId,
-      name: name.trim(),
-      sport,
-      category: category.trim() || null,
-    };
-    const nextErrors: Partial<Record<'name' | 'category', string>> = {};
-    if (input.name.length < 1 || input.name.length > 120) {
+    const trimmedName = name.trim();
+    const trimmedCategory = category.trim();
+    const nextErrors: Partial<Record<'name' | 'sport' | 'category', string>> = {};
+    if (trimmedName.length < 1 || trimmedName.length > 120) {
       nextErrors.name = 'El nombre debe tener entre 1 y 120 caracteres.';
     }
-    if (input.category && input.category.length > 80) {
+    if (sport !== 'rugby' && sport !== 'hockey') {
+      nextErrors.sport = 'Seleccioná rugby o hockey.';
+    }
+    if (trimmedCategory.length > 80) {
       nextErrors.category = 'La categoría puede tener hasta 80 caracteres.';
     }
     setErrors(nextErrors);
     setSubmitError(null);
     if (Object.keys(nextErrors).length > 0) return;
+    const validSport: Team['sport'] = sport === 'rugby' ? 'rugby' : 'hockey';
+    const input: TeamEditorInput = {
+      organizationId,
+      name: trimmedName,
+      sport: validSport,
+      category: trimmedCategory || null,
+    };
 
     setIsSubmitting(true);
     try {
@@ -52,20 +58,21 @@ export function TeamEditor({ organizationId, onSubmit }: TeamEditorProps) {
     <form onSubmit={handleSubmit} noValidate>
       <div>
         <label htmlFor="team-name">Nombre del equipo</label>
-        <input id="team-name" value={name} onChange={(event) => setName(event.target.value)} aria-invalid={Boolean(errors.name)} />
-        {errors.name && <p role="alert">{errors.name}</p>}
+        <input id="team-name" value={name} onChange={(event) => setName(event.target.value)} aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? 'team-name-error' : undefined} />
+        {errors.name && <p id="team-name-error" role="alert">{errors.name}</p>}
       </div>
       <div>
         <label htmlFor="team-sport">Deporte</label>
-        <select id="team-sport" value={sport} onChange={(event) => setSport(event.target.value as Team['sport'])}>
+        <select id="team-sport" value={sport} onChange={(event) => setSport(event.target.value)} aria-invalid={Boolean(errors.sport)} aria-describedby={errors.sport ? 'team-sport-error' : undefined}>
           <option value="rugby">Rugby</option>
           <option value="hockey">Hockey</option>
         </select>
+        {errors.sport && <p id="team-sport-error" role="alert">{errors.sport}</p>}
       </div>
       <div>
         <label htmlFor="team-category">Categoría</label>
-        <input id="team-category" value={category} onChange={(event) => setCategory(event.target.value)} aria-invalid={Boolean(errors.category)} />
-        {errors.category && <p role="alert">{errors.category}</p>}
+        <input id="team-category" value={category} onChange={(event) => setCategory(event.target.value)} aria-invalid={Boolean(errors.category)} aria-describedby={errors.category ? 'team-category-error' : undefined} />
+        {errors.category && <p id="team-category-error" role="alert">{errors.category}</p>}
       </div>
       {submitError && <p role="alert">{submitError}</p>}
       <button type="submit" disabled={isSubmitting}>{isSubmitting ? 'Guardando equipo…' : 'Guardar equipo'}</button>

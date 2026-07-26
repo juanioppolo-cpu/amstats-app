@@ -1,5 +1,5 @@
-import { useMemo } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useEffect, useMemo, useRef } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/modules/auth/useAuth';
 import { can } from '@/modules/authorization/capabilities';
 import { getSupabaseBrowserClient } from '@/shared/api/supabase';
@@ -7,15 +7,29 @@ import { createRosterRepository } from './rosterRepository';
 
 export function RosterPage() {
   const { isLoading: isAuthLoading, session } = useAuth();
+  const queryClient = useQueryClient();
   const repository = useMemo(
     () => createRosterRepository(getSupabaseBrowserClient()),
     [],
   );
   const organizationId = session.status === 'active' ? session.activeOrganizationId : null;
   const roles = session.status === 'active' ? session.roles : [];
-  const mayReadRoster = can(roles, 'roster.read-all') || can(roles, 'roster.read-self');
+  const mayReadAll = can(roles, 'roster.read-all');
+  const mayReadRoster = mayReadAll || can(roles, 'roster.read-self');
+  const scope = mayReadAll ? 'all' : 'self';
+  const previousOrganizationId = useRef<string | null>(null);
+  useEffect(() => {
+    const previous = previousOrganizationId.current;
+    if (previous && (previous !== organizationId || !mayReadAll)) {
+      queryClient.removeQueries({ queryKey: ['organization', previous, 'players', 'all'], exact: true });
+    }
+    if (!mayReadAll && organizationId) {
+      queryClient.removeQueries({ queryKey: ['organization', organizationId, 'players', 'all'], exact: true });
+    }
+    previousOrganizationId.current = organizationId;
+  }, [mayReadAll, organizationId, queryClient]);
   const playersQuery = useQuery({
-    queryKey: ['organization', organizationId, 'players'],
+    queryKey: ['organization', organizationId, 'players', scope],
     queryFn: () => repository.listPlayers(organizationId!),
     enabled: Boolean(organizationId && mayReadRoster),
   });

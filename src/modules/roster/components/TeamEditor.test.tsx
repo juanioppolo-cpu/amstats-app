@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TeamEditor } from './TeamEditor';
@@ -22,5 +22,29 @@ describe('TeamEditor', () => {
       sport: 'hockey',
       category: 'Mayores',
     });
+  });
+
+  it('rejects a manipulated sport value and applies field error semantics', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(<TeamEditor organizationId="org-1" onSubmit={onSubmit} />);
+    await user.type(screen.getByLabelText('Nombre del equipo'), 'Primera');
+    fireEvent.change(screen.getByLabelText('Deporte'), { target: { value: 'tennis' } });
+    await user.click(screen.getByRole('button', { name: 'Guardar equipo' }));
+
+    expect(screen.getByText('Seleccioná rugby o hockey.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Deporte')).toHaveAttribute('aria-describedby', 'team-sport-error');
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('enforces trimmed team name and category limits', async () => {
+    const user = userEvent.setup();
+    render(<TeamEditor organizationId="org-1" onSubmit={vi.fn()} />);
+    fireEvent.change(screen.getByLabelText('Nombre del equipo'), { target: { value: ` ${'a'.repeat(121)} ` } });
+    fireEvent.change(screen.getByLabelText('Categoría'), { target: { value: ` ${'b'.repeat(81)} ` } });
+    await user.click(screen.getByRole('button', { name: 'Guardar equipo' }));
+
+    expect(screen.getByText('El nombre debe tener entre 1 y 120 caracteres.')).toBeInTheDocument();
+    expect(screen.getByText('La categoría puede tener hasta 80 caracteres.')).toBeInTheDocument();
   });
 });

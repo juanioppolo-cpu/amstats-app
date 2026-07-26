@@ -17,34 +17,34 @@ export function RosterAdminPage() {
   const [selectedTeamId, setSelectedTeamId] = useState('');
   const organizationId = session.status === 'active' ? session.activeOrganizationId : null;
   const allowed = session.status === 'active' && can(session.roles, 'roster.manage');
-  const playersKey = ['organization', organizationId, 'players'] as const;
+  const playersKey = ['organization', organizationId, 'players', 'all'] as const;
   const teamsKey = ['organization', organizationId, 'teams'] as const;
   const [actionError, setActionError] = useState<string | null>(null);
 
   const players = useQuery({ queryKey: playersKey, queryFn: () => repository.listPlayers(organizationId!), enabled: Boolean(organizationId && allowed) });
   const teams = useQuery({ queryKey: teamsKey, queryFn: () => repository.listTeams(organizationId!), enabled: Boolean(organizationId && allowed) });
-  const invalidatePlayers = () => queryClient.invalidateQueries({ queryKey: playersKey });
-  const invalidateTeams = () => queryClient.invalidateQueries({ queryKey: teamsKey });
+  const playersKeyFor = (targetOrganizationId: string) => ['organization', targetOrganizationId, 'players', 'all'] as const;
+  const teamsKeyFor = (targetOrganizationId: string) => ['organization', targetOrganizationId, 'teams'] as const;
 
   const createPlayer = useMutation({
     mutationFn: (input: PlayerEditorInput) => repository.createPlayer(input),
-    onSuccess: invalidatePlayers,
+    onSuccess: (_data, variables) => queryClient.invalidateQueries({ queryKey: playersKeyFor(variables.organizationId) }),
   });
   const updatePlayer = useMutation({
-    mutationFn: ({ input, player }: { input: PlayerEditorInput; player: Player }) => repository.updatePlayer({ ...input, id: player.id, active: player.active }),
-    onSuccess: async () => { setEditingPlayer(null); await invalidatePlayers(); },
+    mutationFn: ({ organizationId: targetOrganizationId, input, player }: { organizationId: string; input: PlayerEditorInput; player: Player }) => repository.updatePlayer({ ...input, organizationId: targetOrganizationId, id: player.id, active: player.active }),
+    onSuccess: async (_data, variables) => { setEditingPlayer(null); await queryClient.invalidateQueries({ queryKey: playersKeyFor(variables.organizationId) }); },
   });
   const archivePlayer = useMutation({
-    mutationFn: (playerId: string) => repository.archivePlayer(organizationId!, playerId),
-    onSuccess: invalidatePlayers,
+    mutationFn: ({ organizationId: targetOrganizationId, playerId }: { organizationId: string; playerId: string }) => repository.archivePlayer(targetOrganizationId, playerId),
+    onSuccess: (_data, variables) => queryClient.invalidateQueries({ queryKey: playersKeyFor(variables.organizationId) }),
   });
   const createTeam = useMutation({
     mutationFn: (input: TeamEditorInput) => repository.createTeam(input),
-    onSuccess: invalidateTeams,
+    onSuccess: (_data, variables) => queryClient.invalidateQueries({ queryKey: teamsKeyFor(variables.organizationId) }),
   });
   const assignPlayer = useMutation({
-    mutationFn: () => repository.assignPlayer(organizationId!, selectedTeamId, selectedPlayerId),
-    onSuccess: async () => { await Promise.all([invalidatePlayers(), invalidateTeams()]); setSelectedPlayerId(''); setSelectedTeamId(''); },
+    mutationFn: ({ organizationId: targetOrganizationId, teamId, playerId }: { organizationId: string; teamId: string; playerId: string }) => repository.assignPlayer(targetOrganizationId, teamId, playerId),
+    onSuccess: async (_data, variables) => { await Promise.all([queryClient.invalidateQueries({ queryKey: playersKeyFor(variables.organizationId) }), queryClient.invalidateQueries({ queryKey: teamsKeyFor(variables.organizationId) })]); setSelectedPlayerId(''); setSelectedTeamId(''); },
   });
 
   if (isAuthLoading) return <p aria-live="polite">Cargando administración del plantel…</p>;
@@ -64,7 +64,7 @@ export function RosterAdminPage() {
         key={editingPlayer?.id ?? 'new-player'}
         organizationId={organizationId}
         player={editingPlayer ?? undefined}
-        onSubmit={(input) => editingPlayer ? updatePlayer.mutateAsync({ input, player: editingPlayer }) : createPlayer.mutateAsync(input)}
+        onSubmit={(input) => editingPlayer ? updatePlayer.mutateAsync({ organizationId: input.organizationId, input, player: editingPlayer }) : createPlayer.mutateAsync(input)}
       />
       {editingPlayer && <button type="button" onClick={() => setEditingPlayer(null)}>Cancelar edición</button>}
 
@@ -74,15 +74,15 @@ export function RosterAdminPage() {
 
       <h2>Atletas</h2>
       {players.isLoading ? <p>Cargando atletas…</p> : players.isError ? <p role="alert">No pudimos cargar los atletas.</p> : !players.data?.length ? <p>No hay atletas creados.</p> : (
-        <ul>{players.data.map((player) => <li key={player.id}><strong>{player.fullName}</strong> — {player.sport} {!player.active && '(archivado)'} <button type="button" onClick={() => setEditingPlayer(player)}>Editar</button> <button type="button" disabled={!player.active || archivePlayer.isPending} onClick={() => void runAction(() => archivePlayer.mutateAsync(player.id))}>Archivar</button></li>)}</ul>
+        <ul>{players.data.map((player) => <li key={player.id}><strong>{player.fullName}</strong> — {player.sport} {!player.active && '(archivado)'} <button type="button" onClick={() => setEditingPlayer(player)}>Editar</button> <button type="button" disabled={!player.active || archivePlayer.isPending} onClick={() => void runAction(() => archivePlayer.mutateAsync({ organizationId, playerId: player.id }))}>Archivar</button></li>)}</ul>
       )}
 
       <h2>Asignar atleta a un equipo</h2>
-      <form onSubmit={(event) => { event.preventDefault(); if (!selectedPlayerId || !selectedTeamId) { setActionError('Seleccioná un atleta y un equipo.'); return; } void runAction(() => assignPlayer.mutateAsync()); }}>
+      <form onSubmit={(event) => { event.preventDefault(); const playerId = selectedPlayerId; const teamId = selectedTeamId; if (!playerId || !teamId) { setActionError('Seleccioná un atleta y un equipo.'); return; } void runAction(() => assignPlayer.mutateAsync({ organizationId, teamId, playerId })); }}>
         <label htmlFor="assign-player">Atleta</label>
-        <select id="assign-player" value={selectedPlayerId} onChange={(event) => setSelectedPlayerId(event.target.value)}><option value="">Seleccionar atleta</option>{players.data?.filter((player) => player.active).map((player) => <option key={player.id} value={player.id}>{player.fullName}</option>)}</select>
+        <select id="assign-player" value={selectedPlayerId} disabled={assignPlayer.isPending} onChange={(event) => setSelectedPlayerId(event.target.value)}><option value="">Seleccionar atleta</option>{players.data?.filter((player) => player.active).map((player) => <option key={player.id} value={player.id}>{player.fullName}</option>)}</select>
         <label htmlFor="assign-team">Equipo</label>
-        <select id="assign-team" value={selectedTeamId} onChange={(event) => setSelectedTeamId(event.target.value)}><option value="">Seleccionar equipo</option>{teams.data?.filter((team) => team.active).map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}</select>
+        <select id="assign-team" value={selectedTeamId} disabled={assignPlayer.isPending} onChange={(event) => setSelectedTeamId(event.target.value)}><option value="">Seleccionar equipo</option>{teams.data?.filter((team) => team.active).map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}</select>
         <button type="submit" disabled={assignPlayer.isPending}>{assignPlayer.isPending ? 'Asignando…' : 'Asignar atleta'}</button>
       </form>
     </section>

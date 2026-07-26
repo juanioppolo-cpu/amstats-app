@@ -14,7 +14,7 @@ export function OrganizationSettingsPage() {
   const allowed = session.status === 'active' && can(session.roles, 'organization.update');
   const organizationKey = ['organization', organizationId, 'details'] as const;
   const organizationQuery = useQuery({ queryKey: organizationKey, queryFn: () => repository.getOrganization(organizationId!), enabled: Boolean(organizationId && allowed) });
-  const updateOrganization = useMutation({ mutationFn: (organization: Pick<OrganizationSummary, 'id' | 'name' | 'slug'>) => repository.updateOrganization(organization), onSuccess: () => queryClient.invalidateQueries({ queryKey: organizationKey }) });
+  const updateOrganization = useMutation({ mutationFn: (organization: Pick<OrganizationSummary, 'id' | 'name' | 'slug'>) => repository.updateOrganization(organization), onSuccess: (_data, variables) => queryClient.invalidateQueries({ queryKey: ['organization', variables.id, 'details'] }) });
 
   if (isAuthLoading) return <p aria-live="polite">Cargando organización…</p>;
   if (!organizationId || !allowed) return <p>No tenés permisos para actualizar la organización.</p>;

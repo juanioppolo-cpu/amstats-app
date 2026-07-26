@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import type { Player } from '../roster.types';
+import { dateOfBirthError, localIsoDate } from './playerValidation';
 
 export type PlayerEditorInput = Omit<Player, 'id' | 'active'>;
 
@@ -10,22 +11,6 @@ interface PlayerEditorProps {
 }
 
 type FieldErrors = Partial<Record<'fullName' | 'dateOfBirth' | 'sport' | 'position', string>>;
-
-function dateOfBirthError(value: string): string | undefined {
-  if (!value) return undefined;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return 'Ingresá una fecha válida.';
-  }
-
-  const parsed = new Date(`${value}T00:00:00.000Z`);
-  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== value) {
-    return 'Ingresá una fecha válida.';
-  }
-  if (value > new Date().toISOString().slice(0, 10)) {
-    return 'La fecha de nacimiento no puede ser futura.';
-  }
-  return undefined;
-}
 
 function validate(input: PlayerEditorInput): FieldErrors {
   const errors: FieldErrors = {};
@@ -51,10 +36,11 @@ export function PlayerEditor({ organizationId, player, onSubmit }: PlayerEditorP
   const [errors, setErrors] = useState<FieldErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const submitting = useRef(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    if (isSubmitting) return;
+    if (submitting.current) return;
 
     const input: PlayerEditorInput = {
       organizationId,
@@ -68,12 +54,14 @@ export function PlayerEditor({ organizationId, player, onSubmit }: PlayerEditorP
     setSubmitError(null);
     if (Object.keys(nextErrors).length > 0) return;
 
+    submitting.current = true;
     setIsSubmitting(true);
     try {
       await onSubmit(input);
     } catch {
       setSubmitError('No pudimos guardar el atleta. Intentá nuevamente.');
     } finally {
+      submitting.current = false;
       setIsSubmitting(false);
     }
   }
@@ -97,6 +85,7 @@ export function PlayerEditor({ organizationId, player, onSubmit }: PlayerEditorP
         <input
           id="player-date-of-birth"
           type="date"
+          max={localIsoDate()}
           value={dateOfBirth}
           onChange={(event) => setDateOfBirth(event.target.value)}
           aria-describedby={errors.dateOfBirth ? 'player-date-of-birth-error' : undefined}

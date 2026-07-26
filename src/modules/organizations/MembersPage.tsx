@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/modules/auth/useAuth';
 import { can } from '@/modules/authorization/capabilities';
@@ -16,13 +16,23 @@ export function MembersPage() {
   const organizationId = session.status === 'active' ? session.activeOrganizationId : null;
   const isOwner = session.status === 'active' && can(session.roles, 'members.manage');
   const mayReadDirectory = session.status === 'active' && can(session.roles, 'directory.read-limited');
-  const membersKey = ['organization', organizationId, 'members'] as const;
+  const previousOrganizationId = useRef<string | null>(null);
+  useEffect(() => {
+    const previous = previousOrganizationId.current;
+    if (previous && (previous !== organizationId || !isOwner)) {
+      queryClient.removeQueries({ queryKey: ['organization', previous, 'members', 'admin'], exact: true });
+    }
+    if (!isOwner && organizationId) {
+      queryClient.removeQueries({ queryKey: ['organization', organizationId, 'members', 'admin'], exact: true });
+    }
+    previousOrganizationId.current = organizationId;
+  }, [isOwner, organizationId, queryClient]);
   const [email, setEmail] = useState('');
   const [roles, setRoles] = useState<OrganizationRole[]>(['coach']);
   const [actionError, setActionError] = useState<string | null>(null);
 
   const directoryQuery = useQuery({
-    queryKey: membersKey,
+    queryKey: ['organization', organizationId, 'members', 'directory'],
     queryFn: async () => {
       const { data, error } = await client
         .from('member_directory')
@@ -34,18 +44,17 @@ export function MembersPage() {
     enabled: Boolean(organizationId && mayReadDirectory && !isOwner),
   });
   const adminQuery = useQuery({
-    queryKey: membersKey,
+    queryKey: ['organization', organizationId, 'members', 'admin'],
     queryFn: () => invitations.listAdminMembers(organizationId!),
     enabled: Boolean(organizationId && isOwner),
   });
-  const invalidateMembers = () => queryClient.invalidateQueries({ queryKey: membersKey });
   const invite = useMutation({
-    mutationFn: () => invitations.inviteMember({ organizationId: organizationId!, email: email.trim(), roles }),
-    onSuccess: async () => { setEmail(''); setRoles(['coach']); await invalidateMembers(); },
+    mutationFn: (input: { organizationId: string; email: string; roles: OrganizationRole[] }) => invitations.inviteMember(input),
+    onSuccess: async (_data, variables) => { setEmail(''); setRoles(['coach']); await queryClient.invalidateQueries({ queryKey: ['organization', variables.organizationId, 'members', 'admin'] }); },
   });
   const updateRoles = useMutation({
-    mutationFn: ({ membershipId, nextRoles }: { membershipId: string; nextRoles: OrganizationRole[] }) => invitations.setMembershipRoles(organizationId!, membershipId, nextRoles),
-    onSuccess: invalidateMembers,
+    mutationFn: ({ organizationId: targetOrganizationId, membershipId, nextRoles }: { organizationId: string; membershipId: string; nextRoles: OrganizationRole[] }) => invitations.setMembershipRoles(targetOrganizationId, membershipId, nextRoles),
+    onSuccess: (_data, variables) => queryClient.invalidateQueries({ queryKey: ['organization', variables.organizationId, 'members', 'admin'] }),
   });
 
   function toggleRole(role: OrganizationRole): void {
@@ -56,7 +65,7 @@ export function MembersPage() {
     event.preventDefault();
     setActionError(null);
     if (!email.trim() || roles.length === 0) { setActionError('Ingresá un correo y al menos un rol.'); return; }
-    try { await invite.mutateAsync(); } catch { setActionError('No pudimos enviar la invitación. Intentá nuevamente.'); }
+    try { await invite.mutateAsync({ organizationId: organizationId!, email: email.trim(), roles: [...roles] }); } catch { setActionError('No pudimos enviar la invitación. Intentá nuevamente.'); }
   }
 
   if (isAuthLoading) return <p aria-live="polite">Cargando miembros…</p>;
@@ -72,14 +81,14 @@ export function MembersPage() {
         <form onSubmit={handleInvite} noValidate>
           <h2>Invitar miembro</h2>
           <label htmlFor="invite-email">Correo electrónico</label>
-          <input id="invite-email" type="email" value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" />
-          <fieldset><legend>Roles</legend>{availableRoles.map((role) => <label key={role}><input type="checkbox" checked={roles.includes(role)} onChange={() => toggleRole(role)} /> {role}</label>)}</fieldset>
+          <input id="invite-email" type="email" disabled={invite.isPending} value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" />
+          <fieldset disabled={invite.isPending}><legend>Roles</legend>{availableRoles.map((role) => <label key={role}><input type="checkbox" checked={roles.includes(role)} onChange={() => toggleRole(role)} /> {role}</label>)}</fieldset>
           <button type="submit" disabled={invite.isPending}>{invite.isPending ? 'Enviando invitación…' : 'Enviar invitación'}</button>
         </form>
       )}
       <h2>Directorio</h2>
       {membersLoading ? <p>Cargando miembros…</p> : membersError ? <p role="alert">No pudimos cargar los miembros.</p> : isOwner ? (
-        !adminQuery.data?.length ? <p>No hay miembros para mostrar.</p> : <ul>{adminQuery.data.map((member) => <li key={member.membershipId}><strong>{member.displayName}</strong> — {member.email} ({member.status}) <RoleEditor roles={member.roles} onSave={(nextRoles) => void updateRoles.mutateAsync({ membershipId: member.membershipId, nextRoles }).catch(() => setActionError('No pudimos actualizar los roles. Intentá nuevamente.'))} disabled={updateRoles.isPending} /></li>)}</ul>
+        !adminQuery.data?.length ? <p>No hay miembros para mostrar.</p> : <ul>{adminQuery.data.map((member) => <li key={member.membershipId}><strong>{member.displayName}</strong> — {member.email} ({member.status}) <RoleEditor roles={member.roles} onSave={(nextRoles) => void updateRoles.mutateAsync({ organizationId, membershipId: member.membershipId, nextRoles: [...nextRoles] }).catch(() => setActionError('No pudimos actualizar los roles. Intentá nuevamente.'))} disabled={updateRoles.isPending} /></li>)}</ul>
       ) : (
         !directoryQuery.data?.length ? <p>No hay miembros para mostrar.</p> : <ul>{directoryQuery.data.map((member) => <li key={member.user_id}><strong>{member.display_name ?? 'Miembro'}</strong> — {(member.active_roles ?? []).join(', ') || 'sin rol'}{member.team_names?.length ? ` · ${member.team_names.join(', ')}` : ''}</li>)}</ul>
       )}
