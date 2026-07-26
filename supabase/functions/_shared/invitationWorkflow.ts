@@ -9,7 +9,22 @@ export type ClaimResult =
       createdByClaim: boolean;
     }
   | {
-      outcome: 'in_progress' | 'sent' | 'accepted' | 'conflict';
+      outcome: 'in_progress';
+      invitationId: string;
+      status: 'pending' | 'accepted';
+    }
+  | {
+      outcome: 'sent';
+      invitationId: string;
+      status: 'pending' | 'accepted';
+    }
+  | {
+      outcome: 'accepted';
+      invitationId: string;
+      status: 'pending' | 'accepted';
+    }
+  | {
+      outcome: 'conflict';
       invitationId: string;
       status: 'pending' | 'accepted';
     };

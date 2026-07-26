@@ -11,6 +11,10 @@ export interface AuthUserPageGateway {
   >;
 }
 
+type AuthUserPage = Awaited<
+  ReturnType<AuthUserPageGateway['listUsers']>
+>;
+
 export class AdminUserResolutionError extends Error {
   constructor() {
     super('Member email resolution failed');
@@ -30,7 +34,7 @@ export async function resolveAuthEmails(
   const resolved = new Map<string, string>();
 
   for (let page = 1; page <= options.maxPages; page += 1) {
-    let users: readonly { id: string; email?: string }[];
+    let users: AuthUserPage;
     try {
       users = await gateway.listUsers(page, options.perPage);
     } catch {
@@ -65,7 +69,7 @@ export async function findAuthUserByEmail(
   const normalizedEmail = email.trim().toLowerCase();
 
   for (let page = 1; page <= options.maxPages; page += 1) {
-    let users: readonly { id: string; email?: string }[];
+    let users: AuthUserPage;
     try {
       users = await gateway.listUsers(page, options.perPage);
     } catch {

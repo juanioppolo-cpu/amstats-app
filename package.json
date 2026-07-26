@@ -14,13 +14,14 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "typecheck": "tsc -b --pretty false",
+    "typecheck:edge": "tsc -p tsconfig.edge.json --pretty false",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:db": "supabase test db",
     "test:e2e": "playwright test",
     "bootstrap:owner": "tsx scripts/bootstrap-owner.ts",
-    "verify": "npm run typecheck && npm run test && npm run build"
+    "verify": "npm run typecheck && npm run typecheck:edge && npm run test && npm run build"
   },
   "dependencies": {
     "@mjcdev/react-body-highlighter": "^0.0.4",

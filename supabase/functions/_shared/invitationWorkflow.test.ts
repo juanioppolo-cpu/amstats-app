@@ -4,13 +4,14 @@ import {
   InvitationInProgressError,
   ProviderDuplicateError,
   runInvitationWorkflow,
+  type InvitationWorkflowInput,
   type InvitationWorkflowGateway,
 } from './invitationWorkflow';
 
-const input = {
+const input: InvitationWorkflowInput = {
   organizationId: '10000000-0000-4000-8000-000000000001',
   email: 'member@example.com',
-  roles: ['coach'] as const,
+  roles: ['coach'],
   teamIds: ['30000000-0000-4000-8000-000000000001'],
   invitedBy: '20000000-0000-4000-8000-000000000001',
   expiresAt: '2026-07-26T00:00:00.000Z',
