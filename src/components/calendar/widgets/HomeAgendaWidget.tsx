@@ -1,6 +1,6 @@
 import React from 'react';
 import { Calendar, Clock, MapPin, CheckCircle2, AlertCircle, ChevronRight, FileText } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { INITIAL_MOCK_EVENTS, EVENT_TYPES_CONFIG } from '../mockCalendarData';
 
 export function HomeAgendaWidget() {

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { getSupabaseBrowserClient } from '@/shared/api/supabase';
 import { useAuth } from './useAuth';
 

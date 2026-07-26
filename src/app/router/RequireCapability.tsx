@@ -1,4 +1,4 @@
-import { Navigate, Outlet } from 'react-router-dom';
+import { Navigate, Outlet } from 'react-router';
 import { can, type Capability } from '@/modules/authorization/capabilities';
 import { useAuth } from '@/modules/auth/useAuth';
 import { ForbiddenPage } from './ForbiddenPage';

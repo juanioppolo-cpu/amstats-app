@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Outlet, Navigate, useNavigate, useLocation } from 'react-router-dom';
+import { Outlet, Navigate, useNavigate, useLocation } from 'react-router';
 import { supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
 import { DEFAULT_MOCK_TEMPLATES } from '@/components/forms/mockTemplates';
 import type { FormTemplate, FormResponse } from '@/components/forms/types';

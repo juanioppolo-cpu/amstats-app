@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { useNavigate, useSearchParams, useOutletContext } from 'react-router-dom';
+import { useNavigate, useSearchParams, useOutletContext } from 'react-router';
 import { supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
 import {
   ResponsiveContainer,

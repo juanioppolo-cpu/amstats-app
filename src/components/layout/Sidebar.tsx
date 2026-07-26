@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink } from 'react-router';
 import { usePermissions } from '@/hooks/usePermissions';
 import { isSupabaseConfigured } from '@/lib/supabaseClient';
 import {

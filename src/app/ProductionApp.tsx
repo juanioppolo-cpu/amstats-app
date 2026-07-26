@@ -7,7 +7,7 @@ import {
   Outlet,
   Route,
   Routes,
-} from 'react-router-dom';
+} from 'react-router';
 import { Toaster } from 'sonner';
 import { RequireAuth } from '@/app/router/RequireAuth';
 import { RequireCapability } from '@/app/router/RequireCapability';

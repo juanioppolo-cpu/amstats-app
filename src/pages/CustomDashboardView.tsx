@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router';
 import { supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
 import { DEFAULT_MOCK_DASHBOARDS, DEFAULT_MOCK_WIDGETS } from '@/components/dashboards/mockDashboards';
 import { DEFAULT_MOCK_TEMPLATES } from '@/components/forms/mockTemplates';

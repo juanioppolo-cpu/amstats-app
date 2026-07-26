@@ -18,17 +18,3 @@ This exception expires when game sequences are migrated. That migration must
 remove `xlsx` or replace it with a maintained parser before the feature can be
 enabled in production. Until then, verify both `npm audit --omit=dev` and the
 contents of the production bundle on every release.
-
-### React Router RSC-mode advisory
-
-`react-router-dom@7.18.1` currently reports
-`GHSA-qwww-vcr4-c8h2` through its `react-router` dependency. The affected code
-path is React Server Components action handling; AMS is a Vite client-side
-application using `BrowserRouter` and does not enable React Router's RSC mode
-or expose server actions.
-
-The package is kept on the current release because npm's suggested downgrade
-to `7.11.0` reintroduces multiple advisories that do affect ordinary routing.
-This is a reviewed, production-audit exception rather than an ignored finding:
-upgrade as soon as a release outside the affected range is published, and
-reassess immediately if AMS adopts SSR, RSC, or React Router server actions.

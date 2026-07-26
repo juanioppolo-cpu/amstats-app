@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { usePermissions } from '@/hooks/usePermissions';
 import { authStore } from '@/store/authStore';
 import { supabase, isSupabaseConfigured } from '@/lib/supabaseClient';
