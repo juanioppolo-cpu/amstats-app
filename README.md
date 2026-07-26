@@ -1,73 +1,98 @@
-# React + TypeScript + Vite
+# AMS
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+AMS is a tenant-safe sports organization platform foundation. The production
+client is a React/Vite SPA hosted on Vercel. Supabase Auth owns sessions,
+Postgres plus Row Level Security owns authorization and durable data, and
+protected RPCs and Edge Functions own privileged mutations. React Query caches
+data by user and organization; browser route guards provide UX boundaries in
+addition to authoritative RLS.
 
-Currently, two official plugins are available:
+Legacy business modules remain available only in the explicit demo build until
+they are migrated. Production currently exposes identity, organization
+membership, invitations, and roster administration.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Prerequisites
 
-## React Compiler
+- Node.js 24 for the supported local/CI toolchain (the package engine minimum is
+  Node.js 22.22)
+- npm matching the Node.js installation
+- Docker Desktop for local Supabase
+- Git
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Local production app
 
-## Expanding the ESLint configuration
+Install exactly the locked dependencies, start and reset the local platform,
+then run Vite:
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```powershell
+npm ci
+Copy-Item supabase/functions/.env.example supabase/functions/.env
+npx supabase start
+npx supabase db reset
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+Copy `.env.example` to an ignored `.env.local` and populate only the local
+`VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` reported by
+`npx supabase status --output env`. The production app fails closed when those
+values are absent.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+Useful commands:
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```powershell
+npm run build
+npm run preview
+npm run bootstrap:owner
+npx supabase stop
 ```
+
+## Verification
+
+```powershell
+npm run lint
+npm run typecheck
+npm run typecheck:edge
+npm test
+npm run test:db
+npm run test:e2e
+npm audit --omit=dev --audit-level=high
+npm run verify
+```
+
+Database and browser tests require the local Supabase stack. Playwright also
+requires Chromium (`npx playwright install chromium`). CI runs clean install,
+static analysis, unit tests, database tests and lint, production audit, build,
+then E2E after the unit and database jobs pass.
+
+## Environments
+
+- **Development:** local Supabase and ignored `.env.local`.
+- **Preview:** a dedicated Supabase preview project and Vercel Preview-scoped
+  public variables.
+- **Production:** a separate Supabase production project and Vercel
+  Production-scoped public variables.
+
+Preview and Production must never share a Supabase project, publishable key,
+Auth redirect configuration, Edge Function secrets, users, or seed data.
+
+## Explicit demo
+
+The demo contains fictitious legacy data and dependencies and is never a
+production fallback:
+
+```powershell
+npm run dev:demo
+npm run build:demo
+```
+
+> **Production safety:** never expose a Supabase service-role key through a
+> `VITE_` variable or Vercel, never run the local seed or `db reset` against a
+> hosted project, and never treat the demo build as deployable production
+> software. A release requires all CI gates, environment isolation, backup
+> restore evidence, and Preview deep-link verification.
+
+## Project documentation
+
+- [Production foundation design](docs/superpowers/specs/2026-07-25-ams-production-foundation-design.md)
+- [Implementation plan](docs/superpowers/plans/2026-07-25-ams-production-foundation.md)
+- [Bootstrap and environment operations](docs/operations/bootstrap-and-environments.md)
