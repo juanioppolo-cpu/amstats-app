@@ -8,6 +8,7 @@ import {
 
 const organizationId = '10000000-0000-4000-8000-000000000001';
 const membershipId = '50000000-0000-4000-8000-000000000002';
+const invitationId = '60000000-0000-4000-8000-000000000001';
 
 function clientWith(
   invoke: ReturnType<typeof vi.fn>,
@@ -22,7 +23,11 @@ function clientWith(
 describe('createInvitationRepository', () => {
   it('invites a member through the protected Edge Function', async () => {
     const invoke = vi.fn().mockResolvedValue({
-      data: { invitationId: 'invite-1', status: 'pending' },
+      data: {
+        invitationId,
+        status: 'pending',
+        providerSecret: 'must-not-escape',
+      },
       error: null,
     });
     const repository = createInvitationRepository(clientWith(invoke));
@@ -33,7 +38,7 @@ describe('createInvitationRepository', () => {
     };
 
     await expect(repository.inviteMember(input)).resolves.toEqual({
-      invitationId: 'invite-1',
+      invitationId,
       status: 'pending',
     });
     expect(invoke).toHaveBeenCalledWith('invite-member', { body: input });
@@ -155,6 +160,67 @@ describe('createInvitationRepository', () => {
         roles: ['coach'],
       },
     ]);
+  });
+
+  it('rejects malformed function DTO identifiers and roles', async () => {
+    const repository = createInvitationRepository(
+      clientWith(
+        vi
+          .fn()
+          .mockResolvedValueOnce({
+            data: { invitationId: 'invite-1', status: 'pending' },
+            error: null,
+          })
+          .mockResolvedValueOnce({
+            data: [
+              {
+                membershipId,
+                userId: 'not-a-uuid',
+                displayName: 'Coach Local',
+                email: 'coach@example.test',
+                status: 'active',
+                roles: ['coach'],
+              },
+            ],
+            error: null,
+          })
+          .mockResolvedValueOnce({
+            data: [
+              {
+                membershipId,
+                userId: '20000000-0000-4000-8000-000000000002',
+                displayName: 'Coach Local',
+                email: 'coach@example.test',
+                status: 'active',
+                roles: ['coach', 'coach'],
+              },
+            ],
+            error: null,
+          }),
+      ),
+    );
+
+    await expect(
+      repository.inviteMember({
+        organizationId,
+        email: 'member@example.com',
+        roles: ['coach'],
+      }),
+    ).rejects.toEqual(
+      expect.objectContaining<Partial<InvitationRepositoryError>>({
+        code: 'unexpected',
+      }),
+    );
+    await expect(repository.listAdminMembers(organizationId)).rejects.toEqual(
+      expect.objectContaining<Partial<InvitationRepositoryError>>({
+        code: 'unexpected',
+      }),
+    );
+    await expect(repository.listAdminMembers(organizationId)).rejects.toEqual(
+      expect.objectContaining<Partial<InvitationRepositoryError>>({
+        code: 'unexpected',
+      }),
+    );
   });
 
   it('sets membership roles only through the audited RPC', async () => {

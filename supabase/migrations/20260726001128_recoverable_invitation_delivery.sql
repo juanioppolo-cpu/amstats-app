@@ -34,6 +34,42 @@ create table public.organization_invitation_teams (
 create index organization_invitation_teams_org_invitation_idx
 on public.organization_invitation_teams (organization_id, invitation_id);
 
+create index organization_invitation_teams_org_team_idx
+on public.organization_invitation_teams (organization_id, team_id);
+
+insert into public.organization_invitation_teams (
+  organization_id,
+  invitation_id,
+  team_id
+)
+select
+  invitation.organization_id,
+  invitation.id,
+  team.id
+from public.audit_log legacy_audit
+join public.organization_invitations invitation
+  on legacy_audit.organization_id = invitation.organization_id
+ and legacy_audit.action = 'member.invited'
+ and legacy_audit.target_type = 'invitation'
+ and legacy_audit.target_id = invitation.id::text
+cross join lateral pg_catalog.jsonb_array_elements_text(
+  case
+    when pg_catalog.jsonb_typeof(
+      legacy_audit.metadata -> 'teamIds'
+    ) = 'array'
+      then legacy_audit.metadata -> 'teamIds'
+    else '[]'::jsonb
+  end
+) legacy_team(team_id)
+join public.teams team
+  on team.organization_id = invitation.organization_id
+ and team.id = case
+   when legacy_team.team_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+     then legacy_team.team_id::uuid
+   else null
+ end
+on conflict (invitation_id, team_id) do nothing;
+
 create index organization_invitations_delivery_claim_idx
 on public.organization_invitations (
   organization_id,
@@ -42,11 +78,6 @@ on public.organization_invitations (
   claimed_at
 )
 where status = 'pending';
-
-create unique index audit_log_member_invited_invitation_unique
-on public.audit_log (target_id)
-where action = 'member.invited'
-  and target_type = 'invitation';
 
 alter table public.organization_invitation_teams enable row level security;
 
@@ -65,6 +96,23 @@ revoke usage on schema app_private from service_role;
 revoke execute on function app_private.organization_roles_are_unique(
   public.organization_role[]
 ) from service_role;
+
+grant select (
+  id,
+  organization_id,
+  email_normalized,
+  roles,
+  status,
+  invited_by,
+  expires_at,
+  accepted_user_id,
+  accepted_at,
+  created_at
+)
+on public.organization_invitations
+to authenticated;
+
+grant select on public.audit_log to authenticated;
 
 create or replace function public.claim_invitation_delivery(
   target_organization_id uuid,
@@ -288,7 +336,7 @@ begin
 
     if current_invitation.claim_token is not null
       and current_invitation.claimed_at >
-        pg_catalog.now() - interval '2 minutes' then
+        pg_catalog.now() - interval '10 minutes' then
       return query select
         'in_progress'::text,
         current_invitation.id,
@@ -396,12 +444,12 @@ begin
       message = 'invalid invitation claim';
   end if;
 
-  if current_state = 'checking' then
-    update public.organization_invitations
-    set delivery_state = 'sending'
-    where id = target_invitation_id
-      and claim_token = target_claim_token;
-  end if;
+  update public.organization_invitations
+  set
+    delivery_state = 'sending',
+    claimed_at = pg_catalog.now()
+  where id = target_invitation_id
+    and claim_token = target_claim_token;
 end;
 $$;
 
@@ -471,7 +519,7 @@ begin
     target_id,
     metadata
   )
-  values (
+  select
     current_invitation.organization_id,
     current_invitation.invited_by,
     'member.invited',
@@ -483,11 +531,15 @@ begin
       'teamIds',
       pg_catalog.to_jsonb(persisted_team_ids)
     )
-  )
-  on conflict (target_id)
-    where action = 'member.invited'
-      and target_type = 'invitation'
-  do nothing;
+  where not exists (
+    select 1
+    from public.audit_log existing_audit
+    where existing_audit.organization_id =
+        current_invitation.organization_id
+      and existing_audit.action = 'member.invited'
+      and existing_audit.target_type = 'invitation'
+      and existing_audit.target_id = current_invitation.id::text
+  );
 end;
 $$;
 
@@ -579,8 +631,30 @@ begin
     and invitation.delivery_state = 'sent'
     and invitation.expires_at > pg_catalog.now()
   order by invitation.created_at, invitation.id
-  limit 1
-  for update;
+  limit 1;
+
+  if found then
+    perform pg_catalog.pg_advisory_xact_lock(
+      pg_catalog.hashtextextended(
+        selected_invitation.organization_id::text
+          || ':' || actor_email_normalized,
+        0
+      )
+    );
+
+    select invitation.*
+    into selected_invitation
+    from public.organization_invitations invitation
+    where invitation.organization_id =
+        selected_invitation.organization_id
+      and invitation.email_normalized = actor_email_normalized
+      and invitation.status = 'pending'
+      and invitation.delivery_state = 'sent'
+      and invitation.expires_at > pg_catalog.now()
+    order by invitation.created_at, invitation.id
+    limit 1
+    for update;
+  end if;
 
   if not found then
     select invitation.organization_id
@@ -603,6 +677,17 @@ begin
       message = 'no pending invitation found';
   end if;
 
+  if exists (
+    select 1
+    from public.organization_memberships membership
+    where membership.organization_id = selected_invitation.organization_id
+      and membership.user_id = actor_user_id
+  ) then
+    raise exception using
+      errcode = 'P0001',
+      message = 'membership already exists';
+  end if;
+
   insert into public.organization_memberships (
     organization_id,
     user_id,
@@ -613,11 +698,6 @@ begin
     actor_user_id,
     'active'
   )
-  on conflict (organization_id, user_id)
-  do update
-  set
-    status = 'active',
-    updated_at = pg_catalog.now()
   returning * into accepted_membership;
 
   insert into public.membership_roles (

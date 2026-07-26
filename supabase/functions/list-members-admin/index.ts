@@ -17,6 +17,7 @@ import {
   parseAllowedOrigins,
 } from '../_shared/cors.ts';
 import { resolveAuthEmails } from '../_shared/adminUsers.ts';
+import { loadAdminMemberData } from '../_shared/adminMembers.ts';
 
 class AuthenticationError extends Error {}
 class ConfigurationError extends Error {}
@@ -180,15 +181,56 @@ async function listMembers(
     organizationId,
   );
 
-  const { data: memberships, error: membershipError } =
-    await authenticatedClient
-      .from('organization_memberships')
-      .select('id, user_id, status')
-      .eq('organization_id', organizationId)
-      .eq('status', 'active');
-  if (membershipError) {
-    throw new Error('membership_read_failed');
-  }
+  const { memberships, roles, profiles } = await loadAdminMemberData(
+    {
+      async listMemberships(targetOrganizationId, from, to) {
+        const { data, error } = await authenticatedClient
+          .from('organization_memberships')
+          .select('id, user_id, status')
+          .eq('organization_id', targetOrganizationId)
+          .eq('status', 'active')
+          .order('id', { ascending: true })
+          .range(from, to);
+        if (error) {
+          throw error;
+        }
+        return data.map((membership) => ({
+          id: membership.id,
+          userId: membership.user_id,
+          status: membership.status,
+        }));
+      },
+      async listRoles(targetOrganizationId, membershipIds) {
+        const { data, error } = await authenticatedClient
+          .from('membership_roles')
+          .select('membership_id, role')
+          .eq('organization_id', targetOrganizationId)
+          .in('membership_id', [...membershipIds]);
+        if (error) {
+          throw error;
+        }
+        return data.map((assigned) => ({
+          membershipId: assigned.membership_id,
+          role: assigned.role,
+        }));
+      },
+      async listProfiles(userIds) {
+        const { data, error } = await authenticatedClient
+          .from('profiles')
+          .select('id, display_name')
+          .in('id', [...userIds]);
+        if (error) {
+          throw error;
+        }
+        return data.map((profile) => ({
+          userId: profile.id,
+          displayName: profile.display_name,
+        }));
+      },
+    },
+    organizationId,
+    { pageSize: 1000, maxPages: 100, chunkSize: 500 },
+  );
   if (memberships.length === 0) {
     return Response.json([], {
       status: 200,
@@ -196,23 +238,7 @@ async function listMembers(
     });
   }
 
-  const membershipIds = memberships.map((membership) => membership.id);
-  const userIds = memberships.map((membership) => membership.user_id);
-  const [{ data: roles, error: rolesError }, { data: profiles, error: profilesError }] =
-    await Promise.all([
-      authenticatedClient
-        .from('membership_roles')
-        .select('membership_id, role')
-        .eq('organization_id', organizationId)
-        .in('membership_id', membershipIds),
-      authenticatedClient
-        .from('profiles')
-        .select('id, display_name')
-        .in('id', userIds),
-    ]);
-  if (rolesError || profilesError) {
-    throw new Error('member_details_read_failed');
-  }
+  const userIds = memberships.map((membership) => membership.userId);
 
   // The privileged Auth API is only reached after current-row owner checks.
   const admin = serviceClient();
@@ -238,18 +264,18 @@ async function listMembers(
 
   const rolesByMembership = new Map<string, OrganizationRole[]>();
   for (const assigned of roles) {
-    const current = rolesByMembership.get(assigned.membership_id) ?? [];
+    const current = rolesByMembership.get(assigned.membershipId) ?? [];
     current.push(assigned.role);
-    rolesByMembership.set(assigned.membership_id, current);
+    rolesByMembership.set(assigned.membershipId, current);
   }
   const namesByUser = new Map(
-    profiles.map((profile) => [profile.id, profile.display_name]),
+    profiles.map((profile) => [profile.userId, profile.displayName]),
   );
   const members: AdminMember[] = memberships.map((membership) => ({
     membershipId: membership.id,
-    userId: membership.user_id,
-    displayName: namesByUser.get(membership.user_id) ?? '',
-    email: emailsByUser.get(membership.user_id) ?? '',
+    userId: membership.userId,
+    displayName: namesByUser.get(membership.userId) ?? '',
+    email: emailsByUser.get(membership.userId) ?? '',
     status: membership.status,
     roles: rolesByMembership.get(membership.id) ?? [],
   }));

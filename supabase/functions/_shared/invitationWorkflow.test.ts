@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   DefinitiveProviderError,
   InvitationInProgressError,
+  ProviderDuplicateError,
   runInvitationWorkflow,
   type InvitationWorkflowGateway,
 } from './invitationWorkflow';
@@ -72,7 +73,10 @@ describe('runInvitationWorkflow', () => {
 
   it('reconciles a stale sending claim after a crash following provider success', async () => {
     let attempt = 0;
-    let existingUser: { userId: string } | null = null;
+    let existingUser: {
+      userId: string;
+      invitationId: string | null;
+    } | null = null;
     let providerCalls = 0;
     let finalized = false;
     const gateway: InvitationWorkflowGateway = {
@@ -90,7 +94,10 @@ describe('runInvitationWorkflow', () => {
       beginSending: async () => undefined,
       sendProviderInvitation: async () => {
         providerCalls += 1;
-        existingUser = { userId: 'provider-user' };
+        existingUser = {
+          userId: 'provider-user',
+          invitationId: 'invite-1',
+        };
         throw new Error('simulated process crash');
       },
       finalize: async (_id, _token, providerUserId) => {
@@ -194,7 +201,10 @@ describe('runInvitationWorkflow', () => {
         phase: 'checking',
         createdByClaim: true,
       }),
-      findAuthUserByEmail: async () => ({ userId: 'existing-user' }),
+      findAuthUserByEmail: async () => ({
+        userId: 'existing-user',
+        invitationId: null,
+      }),
       beginSending: async () => undefined,
       sendProviderInvitation: async () => {
         providerCalls += 1;
@@ -211,5 +221,107 @@ describe('runInvitationWorkflow', () => {
     );
     expect(failed).toBe(true);
     expect(providerCalls).toBe(0);
+  });
+
+  it('fails a stale sending claim when an external registration has no matching attribution', async () => {
+    let failedToken = '';
+    let providerCalls = 0;
+    const gateway: InvitationWorkflowGateway = {
+      claim: async () => ({
+        outcome: 'claimed',
+        invitationId: 'invite-1',
+        claimToken: 'claim-current',
+        phase: 'sending',
+        createdByClaim: true,
+      }),
+      findAuthUserByEmail: async () => ({
+        userId: 'external-user',
+        invitationId: null,
+      }),
+      beginSending: async () => undefined,
+      sendProviderInvitation: async () => {
+        providerCalls += 1;
+        return { userId: 'unused' };
+      },
+      finalize: async () => undefined,
+      fail: async (_id, token) => {
+        failedToken = token;
+      },
+    };
+
+    await expect(runInvitationWorkflow(gateway, input)).rejects.toBeInstanceOf(
+      DefinitiveProviderError,
+    );
+    expect(failedToken).toBe('claim-current');
+    expect(providerCalls).toBe(0);
+  });
+
+  it('reconciles one provider duplicate race only when the Auth marker matches', async () => {
+    let lookups = 0;
+    let finalizedUser = '';
+    const gateway: InvitationWorkflowGateway = {
+      claim: async () => ({
+        outcome: 'claimed',
+        invitationId: 'invite-1',
+        claimToken: 'claim-1',
+        phase: 'checking',
+        createdByClaim: true,
+      }),
+      findAuthUserByEmail: async () => {
+        lookups += 1;
+        return lookups === 1
+          ? null
+          : { userId: 'provider-user', invitationId: 'invite-1' };
+      },
+      beginSending: async () => undefined,
+      sendProviderInvitation: async () => {
+        throw new ProviderDuplicateError();
+      },
+      finalize: async (_id, _token, userId) => {
+        finalizedUser = userId;
+      },
+      fail: async () => undefined,
+    };
+
+    await expect(runInvitationWorkflow(gateway, input)).resolves.toEqual({
+      invitationId: 'invite-1',
+      status: 'pending',
+    });
+    expect(lookups).toBe(2);
+    expect(finalizedUser).toBe('provider-user');
+  });
+
+  it('rejects a provider duplicate race attributed to another invitation', async () => {
+    let lookups = 0;
+    let failedToken = '';
+    const gateway: InvitationWorkflowGateway = {
+      claim: async () => ({
+        outcome: 'claimed',
+        invitationId: 'invite-1',
+        claimToken: 'claim-current',
+        phase: 'checking',
+        createdByClaim: false,
+      }),
+      findAuthUserByEmail: async () => {
+        lookups += 1;
+        return lookups === 1
+          ? null
+          : { userId: 'other-user', invitationId: 'invite-other' };
+      },
+      beginSending: async () => undefined,
+      sendProviderInvitation: async () => {
+        throw new ProviderDuplicateError();
+      },
+      finalize: async () => undefined,
+      fail: async (_id, token) => {
+        failedToken = token;
+      },
+    };
+
+    await expect(runInvitationWorkflow(gateway, input)).rejects.toBeInstanceOf(
+      DefinitiveProviderError,
+    );
+    expect(lookups).toBe(2);
+    expect(failedToken).toBe('claim-current');
   });
 });

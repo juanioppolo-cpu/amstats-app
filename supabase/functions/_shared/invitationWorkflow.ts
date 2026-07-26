@@ -21,9 +21,14 @@ export interface InvitationWorkflowInput extends NormalizedInvitationInput {
 
 export interface InvitationWorkflowGateway {
   claim(input: InvitationWorkflowInput): Promise<ClaimResult>;
-  findAuthUserByEmail(email: string): Promise<{ userId: string } | null>;
+  findAuthUserByEmail(
+    email: string,
+  ): Promise<{ userId: string; invitationId: string | null } | null>;
   beginSending(invitationId: string, claimToken: string): Promise<void>;
-  sendProviderInvitation(email: string): Promise<{ userId: string }>;
+  sendProviderInvitation(
+    email: string,
+    invitationId: string,
+  ): Promise<{ userId: string }>;
   finalize(
     invitationId: string,
     claimToken: string,
@@ -53,6 +58,22 @@ export class DefinitiveProviderError extends Error {
   }
 }
 
+export class ProviderDuplicateError extends Error {
+  constructor() {
+    super('The provider already has a user for this email');
+    this.name = 'ProviderDuplicateError';
+  }
+}
+
+async function failAsDefinitive(
+  gateway: InvitationWorkflowGateway,
+  invitationId: string,
+  claimToken: string,
+): Promise<never> {
+  await gateway.fail(invitationId, claimToken);
+  throw new DefinitiveProviderError();
+}
+
 export async function runInvitationWorkflow(
   gateway: InvitationWorkflowGateway,
   input: InvitationWorkflowInput,
@@ -74,11 +95,21 @@ export async function runInvitationWorkflow(
 
   const existingUser = await gateway.findAuthUserByEmail(input.email);
   if (claim.phase === 'checking' && existingUser) {
-    await gateway.fail(claim.invitationId, claim.claimToken);
-    throw new DefinitiveProviderError();
+    return failAsDefinitive(
+      gateway,
+      claim.invitationId,
+      claim.claimToken,
+    );
   }
 
   if (claim.phase === 'sending' && existingUser) {
+    if (existingUser.invitationId !== claim.invitationId) {
+      return failAsDefinitive(
+        gateway,
+        claim.invitationId,
+        claim.claimToken,
+      );
+    }
     await gateway.finalize(
       claim.invitationId,
       claim.claimToken,
@@ -93,8 +124,29 @@ export async function runInvitationWorkflow(
 
   let providerUser: { userId: string };
   try {
-    providerUser = await gateway.sendProviderInvitation(input.email);
+    providerUser = await gateway.sendProviderInvitation(
+      input.email,
+      claim.invitationId,
+    );
   } catch (error) {
+    if (error instanceof ProviderDuplicateError) {
+      const duplicateUser = await gateway.findAuthUserByEmail(input.email);
+      if (
+        duplicateUser?.invitationId !== claim.invitationId
+      ) {
+        return failAsDefinitive(
+          gateway,
+          claim.invitationId,
+          claim.claimToken,
+        );
+      }
+      await gateway.finalize(
+        claim.invitationId,
+        claim.claimToken,
+        duplicateUser.userId,
+      );
+      return { invitationId: claim.invitationId, status: 'pending' };
+    }
     if (error instanceof DefinitiveProviderError) {
       await gateway.fail(claim.invitationId, claim.claimToken);
     }

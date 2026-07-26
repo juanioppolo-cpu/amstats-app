@@ -2,7 +2,13 @@ export interface AuthUserPageGateway {
   listUsers(
     page: number,
     perPage: number,
-  ): Promise<readonly { id: string; email?: string }[]>;
+  ): Promise<
+    readonly {
+      id: string;
+      email?: string;
+      userMetadata?: Record<string, unknown>;
+    }[]
+  >;
 }
 
 export class AdminUserResolutionError extends Error {
@@ -55,7 +61,7 @@ export async function findAuthUserByEmail(
     perPage: 1000,
     maxPages: 100,
   },
-): Promise<{ userId: string } | null> {
+): Promise<{ userId: string; invitationId: string | null } | null> {
   const normalizedEmail = email.trim().toLowerCase();
 
   for (let page = 1; page <= options.maxPages; page += 1) {
@@ -70,12 +76,17 @@ export async function findAuthUserByEmail(
       (user) => user.email?.trim().toLowerCase() === normalizedEmail,
     );
     if (matched) {
-      return { userId: matched.id };
+      const invitationId = matched.userMetadata?.invitation_id;
+      return {
+        userId: matched.id,
+        invitationId:
+          typeof invitationId === 'string' ? invitationId : null,
+      };
     }
     if (users.length < options.perPage) {
       return null;
     }
   }
 
-  return null;
+  throw new AdminUserResolutionError();
 }

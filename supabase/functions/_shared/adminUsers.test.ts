@@ -73,7 +73,13 @@ describe('findAuthUserByEmail', () => {
         requestedPages.push(page);
         return page === 1
           ? [{ id: 'other', email: 'other@example.test' }]
-          : [{ id: 'target', email: 'member@example.test' }];
+          : [
+              {
+                id: 'target',
+                email: 'member@example.test',
+                userMetadata: { invitation_id: 'invite-1' },
+              },
+            ];
       },
     };
 
@@ -82,7 +88,47 @@ describe('findAuthUserByEmail', () => {
         perPage: 1,
         maxPages: 3,
       }),
-    ).resolves.toEqual({ userId: 'target' });
+    ).resolves.toEqual({
+      userId: 'target',
+      invitationId: 'invite-1',
+    });
+    expect(requestedPages).toEqual([1, 2]);
+  });
+
+  it('returns a null marker for malformed or absent invitation attribution', async () => {
+    const gateway = {
+      listUsers: async () => [
+        {
+          id: 'target',
+          email: 'member@example.test',
+          userMetadata: { invitation_id: 42 },
+        },
+      ],
+    };
+
+    await expect(
+      findAuthUserByEmail(gateway, 'member@example.test', {
+        perPage: 2,
+        maxPages: 1,
+      }),
+    ).resolves.toEqual({ userId: 'target', invitationId: null });
+  });
+
+  it('fails safely when the last allowed Auth page is full', async () => {
+    const requestedPages: number[] = [];
+    const gateway = {
+      listUsers: async (page: number) => {
+        requestedPages.push(page);
+        return [{ id: `other-${page}`, email: `other-${page}@example.test` }];
+      },
+    };
+
+    await expect(
+      findAuthUserByEmail(gateway, 'missing@example.test', {
+        perPage: 1,
+        maxPages: 2,
+      }),
+    ).rejects.toBeInstanceOf(AdminUserResolutionError);
     expect(requestedPages).toEqual([1, 2]);
   });
 });

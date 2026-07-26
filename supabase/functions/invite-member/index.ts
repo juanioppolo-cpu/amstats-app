@@ -16,6 +16,7 @@ import {
   DefinitiveProviderError,
   InvitationInProgressError,
   InvitationWorkflowConflictError,
+  ProviderDuplicateError,
   runInvitationWorkflow,
   type ClaimResult,
 } from '../_shared/invitationWorkflow.ts';
@@ -319,6 +320,7 @@ async function invite(
               return data.users.map((authUser) => ({
                 id: authUser.id,
                 email: authUser.email,
+                userMetadata: authUser.user_metadata,
               }));
             },
           },
@@ -333,15 +335,22 @@ async function invite(
           throw new Error('invitation_phase_failed');
         }
       },
-      async sendProviderInvitation(email) {
+      async sendProviderInvitation(email, invitationId) {
         const { data, error } =
-          await admin.auth.admin.inviteUserByEmail(email, { redirectTo });
+          await admin.auth.admin.inviteUserByEmail(email, {
+            redirectTo,
+            data: { invitation_id: invitationId },
+          });
         if (error || !data.user) {
+          const providerMessage = error
+            ? `${error.code ?? ''} ${error.message}`
+            : '';
+          if (/exist|registered|duplicate/i.test(providerMessage)) {
+            throw new ProviderDuplicateError();
+          }
           if (
             error &&
-            (error.status === 400 ||
-              error.status === 422 ||
-              /exist|registered|duplicate/i.test(error.code ?? ''))
+            (error.status === 400 || error.status === 422)
           ) {
             throw new DefinitiveProviderError();
           }
