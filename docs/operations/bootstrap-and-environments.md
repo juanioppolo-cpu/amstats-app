@@ -212,12 +212,20 @@ pilot approval.
 
 ## Revoke a membership
 
-Revocation is an access suspension, not a user or athlete deletion. First
-confirm a second active owner exists if the target has the `owner` role. Sign
-in as an owner and capture the organization ID, target membership ID, and
-acting owner's user ID from the administrator view. A database operator then
-runs this transaction in the target Supabase SQL Editor after replacing all
-three placeholders:
+Revocation is an access suspension, not a user or athlete deletion. An active
+owner must authorize the request in a tracked ticket; a database operator then
+executes it. Record the requesting owner's user ID, the operator's internal
+identity, and the ticket ID as three separate facts. The SQL operation is not
+performed through the owner's authenticated session, so the audit
+`actor_user_id` is deliberately `NULL`; metadata preserves who requested and
+who executed the operation without falsely attributing it to an application
+actor.
+
+Replace all five placeholders below. The transaction validates the active
+organization, requesting owner, target membership, operator identity, and
+ticket. It locks the organization row before counting owners; the application
+role-management RPC takes the same lock, so concurrent owner changes serialize
+before the last-owner check.
 
 ```sql
 begin;
@@ -226,10 +234,37 @@ do $$
 declare
   target_organization constant uuid := '<organization-id>';
   target_membership constant uuid := '<membership-id>';
-  acting_owner constant uuid := '<acting-owner-user-id>';
+  requested_by_owner constant uuid := '<requesting-owner-user-id>';
+  operator_identity constant text := '<operator-identity>';
+  authorization_ticket constant text := '<authorization-ticket>';
+  organization_status public.organization_status;
   target_is_owner boolean;
   active_owner_count integer;
 begin
+  if nullif(btrim(operator_identity), '') is null
+    or operator_identity like '<%>' then
+    raise exception 'operator identity is required';
+  end if;
+
+  if nullif(btrim(authorization_ticket), '') is null
+    or authorization_ticket like '<%>' then
+    raise exception 'authorization ticket is required';
+  end if;
+
+  select organization.status
+  into organization_status
+  from public.organizations organization
+  where organization.id = target_organization
+  for update;
+
+  if not found then
+    raise exception 'organization not found';
+  end if;
+
+  if organization_status <> 'active' then
+    raise exception 'organization is not active';
+  end if;
+
   if not exists (
     select 1
     from public.organization_memberships membership
@@ -237,20 +272,32 @@ begin
       on role.organization_id = membership.organization_id
      and role.membership_id = membership.id
     where membership.organization_id = target_organization
-      and membership.user_id = acting_owner
+      and membership.user_id = requested_by_owner
       and membership.status = 'active'
       and role.role = 'owner'
   ) then
-    raise exception 'acting user is not an active owner';
+    raise exception 'requesting user is not an active owner';
+  end if;
+
+  perform 1
+  from public.organization_memberships membership
+  where membership.organization_id = target_organization
+    and membership.id = target_membership
+    and membership.status = 'active'
+  for update;
+
+  if not found then
+    raise exception 'active target membership not found';
   end if;
 
   select exists (
     select 1
-    from public.membership_roles
-    where organization_id = target_organization
-      and membership_id = target_membership
-      and role = 'owner'
-  ) into target_is_owner;
+    from public.membership_roles role
+    where role.organization_id = target_organization
+      and role.membership_id = target_membership
+      and role.role = 'owner'
+  )
+  into target_is_owner;
 
   select count(distinct membership.id)
   into active_owner_count
@@ -285,11 +332,16 @@ begin
     metadata
   ) values (
     target_organization,
-    acting_owner,
+    null,
     'membership.suspended',
     'membership',
     target_membership::text,
-    '{"source":"operator_runbook"}'::jsonb
+    jsonb_build_object(
+      'source', 'operator_runbook',
+      'operator_identity', btrim(operator_identity),
+      'authorization_ticket', btrim(authorization_ticket),
+      'requested_by_user_id', requested_by_owner
+    )
   );
 end
 $$;
@@ -297,10 +349,11 @@ $$;
 commit;
 ```
 
-Verify that the membership is `suspended`, the audit row exists, and the user
-can no longer open a protected route with the existing session. If the
-transaction raises an exception, issue `rollback;` before leaving the SQL
-Editor. If a post-commit access check fails, treat it as an authorization
+Verify that the membership is `suspended`, the audit row has a `NULL` actor and
+the three separate metadata fields, and the user can no longer open a protected
+route with the existing session. Attach only redacted evidence to the ticket.
+If the transaction raises an exception, issue `rollback;` before leaving the
+SQL Editor. If a post-commit access check fails, treat it as an authorization
 incident and escalate; do not delete the membership or Auth user.
 
 ## Tracked dependency exception: demo-only XLSX parser

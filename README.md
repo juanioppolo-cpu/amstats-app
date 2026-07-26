@@ -21,21 +21,29 @@ membership, invitations, and roster administration.
 
 ## Local production app
 
-Install exactly the locked dependencies, start and reset the local platform,
-then run Vite:
+Install exactly the locked dependencies, create the local Edge Function
+environment, start and reset the local platform, and write the two public
+browser variables before running Vite:
 
 ```powershell
 npm ci
 Copy-Item supabase/functions/.env.example supabase/functions/.env
 npx supabase start
 npx supabase db reset
+$localStatus = npx supabase status --output json | ConvertFrom-Json
+$publicBrowserEnv = @"
+VITE_SUPABASE_URL=$($localStatus.API_URL)
+VITE_SUPABASE_PUBLISHABLE_KEY=$($localStatus.PUBLISHABLE_KEY)
+"@
+Set-Content -Path .env.local -Value $publicBrowserEnv
+Remove-Variable localStatus, publicBrowserEnv
 npm run dev
 ```
 
-Copy `.env.example` to an ignored `.env.local` and populate only the local
-`VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` reported by
-`npx supabase status --output env`. The production app fails closed when those
-values are absent.
+Both `.env.local` and `supabase/functions/.env` are ignored. The sequence above
+writes only the local public URL and publishable key to `.env.local`; it does
+not copy service-role or secret values. The production app fails closed when
+those public values are absent.
 
 Useful commands:
 
