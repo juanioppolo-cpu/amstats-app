@@ -27,7 +27,6 @@ process.env.VITE_SUPABASE_PUBLISHABLE_KEY =
 process.env.E2E_SUPABASE_URL = supabase.API_URL;
 process.env.E2E_SUPABASE_PUBLISHABLE_KEY =
   supabase.PUBLISHABLE_KEY ?? supabase.ANON_KEY;
-process.env.E2E_SUPABASE_SERVICE_ROLE_KEY = supabase.SERVICE_ROLE_KEY;
 process.env.E2E_RUN_ID = runId;
 
 export default defineConfig({

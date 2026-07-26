@@ -1,4 +1,5 @@
-import { execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
+import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 
 const organizationId = '10000000-0000-4000-8000-000000000001';
@@ -11,40 +12,66 @@ const editedPlayerName = `${playerName} Edited`;
 test.describe.configure({ mode: 'serial' });
 
 test.afterAll(() => {
+  const quote = (value: string) => `'${value.replaceAll("'", "''")}'`;
   const sql = `
-    with archived_players as (
+    do $cleanup$
+    declare
+      invited_user_id uuid;
+    begin
+      select invited_user.id
+      into invited_user_id
+      from auth.users invited_user
+      where lower(invited_user.email) = lower(${quote(inviteEmail)});
+
       update public.players
       set active = false
-      where organization_id = '${organizationId}'
-        and full_name in ('${playerName}', '${editedPlayerName}')
-      returning id
-    ), archived_teams as (
+      where organization_id = ${quote(organizationId)}
+        and full_name in (${quote(playerName)}, ${quote(editedPlayerName)});
+
       update public.teams
       set active = false
-      where organization_id = '${organizationId}'
-        and name = '${teamName}'
-      returning id
-    ), revoked_invitations as (
+      where organization_id = ${quote(organizationId)}
+        and name = ${quote(teamName)};
+
       update public.organization_invitations
       set status = 'revoked'
-      where organization_id = '${organizationId}'
-        and email_normalized = '${inviteEmail}'
-        and status = 'pending'
-      returning id
-    )
-    update public.organization_memberships membership
-      set status = 'left'
-      from auth.users invited_user
-      where membership.organization_id = '${organizationId}'
-        and membership.user_id = invited_user.id
-        and invited_user.email = '${inviteEmail}'
-        and membership.status = 'invited'
-  `.replace(/\s+/g, ' ').trim();
+      where organization_id = ${quote(organizationId)}
+        and email_normalized = lower(${quote(inviteEmail)})
+        and status = 'pending';
 
-  execSync(`npx supabase db query --local "${sql}"`, {
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+      update public.organization_memberships membership
+      set status = 'left'
+      where membership.organization_id = ${quote(organizationId)}
+        and membership.user_id = invited_user_id
+        and membership.status = 'invited';
+
+      delete from public.organization_invitations
+      where organization_id = ${quote(organizationId)}
+        and email_normalized = lower(${quote(inviteEmail)});
+
+      delete from public.profiles
+      where id = invited_user_id;
+
+      delete from auth.users
+      where id = invited_user_id;
+    end
+    $cleanup$;
+  `.trim();
+
+  execFileSync(
+    process.execPath,
+    [
+      resolve('node_modules/supabase/dist/supabase.js'),
+      'db',
+      'query',
+      '--local',
+      sql,
+    ],
+    {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  );
 });
 
 test.describe('owner roster administration', () => {
@@ -97,6 +124,34 @@ test.describe('owner roster administration', () => {
   });
 });
 
+test.describe('player roster visibility', () => {
+  test.use({ storageState: 'playwright/.auth/player.json' });
+
+  test('sees only the linked athlete and cannot bypass roster administration', async ({
+    page,
+  }) => {
+    await page.goto('/roster');
+
+    await expect(
+      page.getByRole('heading', { name: 'Plantel' }),
+    ).toBeVisible();
+    await expect(
+      page.getByText('Player One Local', { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText('Player Two Local', { exact: true })).toHaveCount(
+      0,
+    );
+    await expect(page.getByText(playerName, { exact: true })).toHaveCount(
+      0,
+    );
+
+    await page.goto('/admin/roster');
+    await expect(
+      page.getByRole('heading', { name: '403 Forbidden' }),
+    ).toBeVisible();
+  });
+});
+
 test.describe('coach roster administration', () => {
   test.use({ storageState: 'playwright/.auth/coach.json' });
 
@@ -128,34 +183,6 @@ test.describe('coach roster administration', () => {
     await expect(editedPlayerRow).toContainText('(archivado)');
 
     await page.goto('/admin/members');
-    await expect(
-      page.getByRole('heading', { name: '403 Forbidden' }),
-    ).toBeVisible();
-  });
-});
-
-test.describe('player roster visibility', () => {
-  test.use({ storageState: 'playwright/.auth/player.json' });
-
-  test('sees only the linked athlete and cannot bypass roster administration', async ({
-    page,
-  }) => {
-    await page.goto('/roster');
-
-    await expect(
-      page.getByRole('heading', { name: 'Plantel' }),
-    ).toBeVisible();
-    await expect(
-      page.getByText('Player One Local', { exact: true }),
-    ).toBeVisible();
-    await expect(page.getByText('Player Two Local', { exact: true })).toHaveCount(
-      0,
-    );
-    await expect(page.getByText(editedPlayerName, { exact: true })).toHaveCount(
-      0,
-    );
-
-    await page.goto('/admin/roster');
     await expect(
       page.getByRole('heading', { name: '403 Forbidden' }),
     ).toBeVisible();
