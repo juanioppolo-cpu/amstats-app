@@ -115,7 +115,7 @@ export function DataEntry() {
   const locked = DATA_ENTRY_CARDS.filter((card) => !isRoleAllowed(card.lockedRole));
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem', maxWidth: '1280px', margin: '0 auto' }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', maxWidth: '1280px', margin: '0 auto' }}>
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
@@ -130,19 +130,19 @@ export function DataEntry() {
             className="btn-primary"
             style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}
           >
-            <PlusCircle size={16} strokeWidth={1.75} />
+            <PlusCircle size={15} strokeWidth={1.75} />
             Crear plantilla
           </button>
         )}
       </div>
 
-      {/* Accessible Technical Panel Cards */}
+      {/* Accessible Technical Panel Cards - 2 Cards Per Line */}
       {accessible.length > 0 && (
         <div style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
-          gap: '1.25rem',
-        }}>
+          gridTemplateColumns: 'repeat(2, 1fr)',
+          gap: '1rem',
+        }} className="responsive-two-column-grid">
           {accessible.map(card => {
             const Icon = card.icon;
             return (
@@ -157,13 +157,13 @@ export function DataEntry() {
                   backgroundColor: '#20293D',
                   border: '1px solid rgba(255, 255, 255, 0.05)',
                   borderRadius: '12px',
-                  padding: '24px',
+                  padding: '16px 20px',
                   cursor: 'pointer',
                   textAlign: 'left',
                   display: 'flex',
                   flexDirection: 'column',
                   justifyContent: 'space-between',
-                  minHeight: '160px',
+                  minHeight: '130px',
                   transition: 'background-color 150ms ease, border-color 150ms ease',
                 }}
                 onMouseEnter={(e) => {
@@ -174,20 +174,20 @@ export function DataEntry() {
                 }}
               >
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
-                    <Icon size={24} strokeWidth={1.75} color={card.color} />
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
+                    <Icon size={20} strokeWidth={1.75} color={card.color} />
                     <span className="text-label" style={{ color: card.color }}>
                       {card.category}
                     </span>
                   </div>
 
-                  <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 600, color: '#F8FAFC', lineHeight: 1.3 }}>
+                  <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 600, color: '#F8FAFC', lineHeight: 1.3 }}>
                     {card.name}
                   </h3>
                 </div>
 
-                <div style={{ marginTop: '20px' }}>
-                  <div style={{ width: '100%', height: '1px', backgroundColor: card.color, opacity: 0.5, marginBottom: '12px' }} />
+                <div style={{ marginTop: '12px' }}>
+                  <div style={{ width: '100%', height: '1px', backgroundColor: card.color, opacity: 0.5, marginBottom: '8px' }} />
                   
                   <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center' }}>
                     <span style={{ fontSize: '12px', fontWeight: 500, color: '#A8B3C7' }}>
@@ -201,18 +201,18 @@ export function DataEntry() {
         </div>
       )}
 
-      {/* Locked Technical Panel Cards */}
+      {/* Locked Technical Panel Cards - 2 Cards Per Line */}
       {locked.length > 0 && (
         <div style={{ marginTop: '1rem' }}>
-          <span className="text-label" style={{ marginBottom: '1rem', display: 'block', color: '#73809B' }}>
+          <span className="text-label" style={{ marginBottom: '0.75rem', display: 'block', color: '#73809B' }}>
             Módulos restringidos por rol
           </span>
           <div style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
-            gap: '1.25rem',
+            gridTemplateColumns: 'repeat(2, 1fr)',
+            gap: '1rem',
             opacity: 0.4,
-          }}>
+          }} className="responsive-two-column-grid">
             {locked.map(card => {
               const Icon = card.icon;
               return (
@@ -222,29 +222,29 @@ export function DataEntry() {
                     backgroundColor: '#1C2438',
                     border: '1px solid rgba(255, 255, 255, 0.05)',
                     borderRadius: '12px',
-                    padding: '24px',
+                    padding: '16px 20px',
                     textAlign: 'left',
-                    minHeight: '160px',
+                    minHeight: '130px',
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
                   }}
                 >
                   <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-                      <Icon size={24} strokeWidth={1.75} color="#73809B" />
-                      <Lock size={16} strokeWidth={1.75} color="#73809B" />
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                      <Icon size={20} strokeWidth={1.75} color="#73809B" />
+                      <Lock size={15} strokeWidth={1.75} color="#73809B" />
                     </div>
                     <span className="text-label" style={{ color: '#73809B' }}>
                       {card.category}
                     </span>
-                    <h3 style={{ margin: '0.25rem 0 0', fontSize: '18px', fontWeight: 600, color: '#73809B' }}>
+                    <h3 style={{ margin: '0.2rem 0 0', fontSize: '16px', fontWeight: 600, color: '#73809B' }}>
                       {card.name}
                     </h3>
                   </div>
 
-                  <div style={{ marginTop: '20px' }}>
-                    <div style={{ width: '100%', height: '1px', backgroundColor: '#2D3852', marginBottom: '12px' }} />
+                  <div style={{ marginTop: '12px' }}>
+                    <div style={{ width: '100%', height: '1px', backgroundColor: '#2D3852', marginBottom: '8px' }} />
                     <span style={{ fontSize: '12px', color: '#73809B', display: 'block', textAlign: 'right' }}>
                       Bloqueado
                     </span>
