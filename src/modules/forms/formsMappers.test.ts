@@ -35,6 +35,14 @@ describe('parseFormFields', () => {
       parseFormFields([{ key: 'a', label: 'A', type: 'signature', required: false }]),
     ).toThrow('unsupported form field type: signature');
   });
+
+  it('rejects a non-boolean required flag', () => {
+    expect(() =>
+      parseFormFields([
+        { key: 'mood', label: 'Ánimo', type: 'boolean', required: 'true' },
+      ]),
+    ).toThrow('field mood requires a boolean required');
+  });
 });
 
 describe('row mappers', () => {

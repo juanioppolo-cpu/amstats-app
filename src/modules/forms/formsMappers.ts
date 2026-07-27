@@ -45,6 +45,18 @@ function readRequiredNumber(
   return value;
 }
 
+function readBoolean(
+  source: Record<string, unknown>,
+  property: string,
+  fieldKey: string,
+): boolean {
+  const value = source[property];
+  if (typeof value !== 'boolean') {
+    throw new Error(`field ${fieldKey} requires a boolean ${property}`);
+  }
+  return value;
+}
+
 export function parseFormFields(payload: unknown): FormFieldDefinition[] {
   if (!Array.isArray(payload)) {
     throw new Error('form fields must be an array');
@@ -57,7 +69,7 @@ export function parseFormFields(payload: unknown): FormFieldDefinition[] {
     const source = entry as Record<string, unknown>;
     const key = readString(source, 'key');
     const label = readString(source, 'label');
-    const required = source.required === true;
+    const required = readBoolean(source, 'required', key);
     const type = readString(source, 'type');
 
     switch (type) {
