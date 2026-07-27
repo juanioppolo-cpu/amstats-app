@@ -1,0 +1,134 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Database } from '@/shared/api/database.types';
+import { RepositoryError } from '@/modules/organizations/organization.types';
+import {
+  mapDefinitionRow,
+  mapOrganizationTemplateRow,
+  mapResponseRow,
+} from './formsMappers';
+import type {
+  FormDomain,
+  FormResponse,
+  FormTemplateDefinition,
+  OrganizationFormTemplate,
+} from './forms.types';
+
+export interface SubmitResponseInput {
+  organizationId: string;
+  organizationFormTemplateId: string;
+  playerId: string;
+  answers: Record<string, unknown>;
+  recordedAt: string;
+}
+
+export interface FormsRepository {
+  listDefinitions(): Promise<FormTemplateDefinition[]>;
+  listOrganizationTemplates(
+    organizationId: string,
+  ): Promise<OrganizationFormTemplate[]>;
+  publishTemplate(
+    organizationId: string,
+    definitionKey: string,
+    definitionVersion: number,
+  ): Promise<OrganizationFormTemplate>;
+  retireTemplate(
+    organizationId: string,
+    definitionKey: string,
+  ): Promise<OrganizationFormTemplate>;
+  submitResponse(input: SubmitResponseInput): Promise<FormResponse>;
+  listResponses(
+    organizationId: string,
+    domain: FormDomain,
+  ): Promise<FormResponse[]>;
+}
+
+export function createFormsRepository(
+  client: SupabaseClient<Database>,
+): FormsRepository {
+  return {
+    async listDefinitions() {
+      const { data, error } = await client
+        .from('form_template_definitions')
+        .select('*')
+        .order('key');
+
+      if (error) {
+        throw new RepositoryError('list form definitions', error);
+      }
+
+      return data.map(mapDefinitionRow);
+    },
+
+    async listOrganizationTemplates(organizationId) {
+      const { data, error } = await client
+        .from('organization_form_templates')
+        .select('*')
+        .eq('organization_id', organizationId)
+        .order('definition_key');
+
+      if (error) {
+        throw new RepositoryError('list organization form templates', error);
+      }
+
+      return data.map(mapOrganizationTemplateRow);
+    },
+
+    async publishTemplate(organizationId, definitionKey, definitionVersion) {
+      const { data, error } = await client.rpc('publish_form_template', {
+        target_organization_id: organizationId,
+        target_definition_key: definitionKey,
+        target_definition_version: definitionVersion,
+      });
+
+      if (error) {
+        throw new RepositoryError('publish form template', error);
+      }
+
+      return mapOrganizationTemplateRow(data);
+    },
+
+    async retireTemplate(organizationId, definitionKey) {
+      const { data, error } = await client.rpc('retire_form_template', {
+        target_organization_id: organizationId,
+        target_definition_key: definitionKey,
+      });
+
+      if (error) {
+        throw new RepositoryError('retire form template', error);
+      }
+
+      return mapOrganizationTemplateRow(data);
+    },
+
+    async submitResponse(input) {
+      const { data, error } = await client.rpc('submit_form_response', {
+        target_organization_id: input.organizationId,
+        target_organization_form_template_id: input.organizationFormTemplateId,
+        target_player_id: input.playerId,
+        response_answers: input.answers as never,
+        response_recorded_at: input.recordedAt,
+      });
+
+      if (error) {
+        throw new RepositoryError('submit form response', error);
+      }
+
+      return mapResponseRow(data);
+    },
+
+    async listResponses(organizationId, domain) {
+      const { data, error } = await client
+        .from('form_responses')
+        .select('*')
+        .eq('organization_id', organizationId)
+        .eq('domain', domain)
+        .order('recorded_at', { ascending: false });
+
+      if (error) {
+        throw new RepositoryError('list form responses', error);
+      }
+
+      return data.map(mapResponseRow);
+    },
+  };
+}
