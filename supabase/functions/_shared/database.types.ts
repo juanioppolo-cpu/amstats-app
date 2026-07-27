@@ -89,6 +89,114 @@ export type Database = {
           },
         ]
       }
+      form_responses: {
+        Row: {
+          answers: Json
+          created_at: string
+          definition_key: string
+          definition_version: number
+          domain: Database["public"]["Enums"]["form_domain"]
+          id: string
+          organization_form_template_id: string
+          organization_id: string
+          player_id: string
+          recorded_at: string
+          submitted_by_user_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          answers?: Json
+          created_at?: string
+          definition_key: string
+          definition_version: number
+          domain: Database["public"]["Enums"]["form_domain"]
+          id?: string
+          organization_form_template_id: string
+          organization_id: string
+          player_id: string
+          recorded_at?: string
+          submitted_by_user_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          answers?: Json
+          created_at?: string
+          definition_key?: string
+          definition_version?: number
+          domain?: Database["public"]["Enums"]["form_domain"]
+          id?: string
+          organization_form_template_id?: string
+          organization_id?: string
+          player_id?: string
+          recorded_at?: string
+          submitted_by_user_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "form_responses_organization_id_organization_form_template__fkey"
+            columns: [
+              "organization_id",
+              "organization_form_template_id",
+              "domain",
+            ]
+            isOneToOne: false
+            referencedRelation: "organization_form_templates"
+            referencedColumns: ["organization_id", "id", "domain"]
+          },
+          {
+            foreignKeyName: "form_responses_organization_id_player_id_fkey"
+            columns: ["organization_id", "player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["organization_id", "id"]
+          },
+          {
+            foreignKeyName: "form_responses_organization_id_submitted_by_user_id_fkey"
+            columns: ["organization_id", "submitted_by_user_id"]
+            isOneToOne: false
+            referencedRelation: "member_directory"
+            referencedColumns: ["organization_id", "user_id"]
+          },
+          {
+            foreignKeyName: "form_responses_organization_id_submitted_by_user_id_fkey"
+            columns: ["organization_id", "submitted_by_user_id"]
+            isOneToOne: false
+            referencedRelation: "organization_memberships"
+            referencedColumns: ["organization_id", "user_id"]
+          },
+        ]
+      }
+      form_template_definitions: {
+        Row: {
+          created_at: string
+          description: string | null
+          domain: Database["public"]["Enums"]["form_domain"]
+          fields: Json
+          key: string
+          title: string
+          version: number
+        }
+        Insert: {
+          created_at?: string
+          description?: string | null
+          domain: Database["public"]["Enums"]["form_domain"]
+          fields: Json
+          key: string
+          title: string
+          version: number
+        }
+        Update: {
+          created_at?: string
+          description?: string | null
+          domain?: Database["public"]["Enums"]["form_domain"]
+          fields?: Json
+          key?: string
+          title?: string
+          version?: number
+        }
+        Relationships: []
+      }
       membership_roles: {
         Row: {
           created_at: string
@@ -115,6 +223,57 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "organization_memberships"
             referencedColumns: ["organization_id", "id"]
+          },
+        ]
+      }
+      organization_form_templates: {
+        Row: {
+          created_at: string
+          definition_key: string
+          definition_version: number
+          domain: Database["public"]["Enums"]["form_domain"]
+          id: string
+          organization_id: string
+          published_at: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          definition_key: string
+          definition_version: number
+          domain: Database["public"]["Enums"]["form_domain"]
+          id?: string
+          organization_id: string
+          published_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          definition_key?: string
+          definition_version?: number
+          domain?: Database["public"]["Enums"]["form_domain"]
+          id?: string
+          organization_id?: string
+          published_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organization_form_templates_definition_key_definition_vers_fkey"
+            columns: ["definition_key", "definition_version", "domain"]
+            isOneToOne: false
+            referencedRelation: "form_template_definitions"
+            referencedColumns: ["key", "version", "domain"]
+          },
+          {
+            foreignKeyName: "organization_form_templates_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -651,6 +810,50 @@ export type Database = {
           roles: Database["public"]["Enums"]["organization_role"][]
         }[]
       }
+      publish_form_template: {
+        Args: {
+          target_definition_key: string
+          target_definition_version: number
+          target_organization_id: string
+        }
+        Returns: {
+          created_at: string
+          definition_key: string
+          definition_version: number
+          domain: Database["public"]["Enums"]["form_domain"]
+          id: string
+          organization_id: string
+          published_at: string | null
+          status: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "organization_form_templates"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      retire_form_template: {
+        Args: { target_definition_key: string; target_organization_id: string }
+        Returns: {
+          created_at: string
+          definition_key: string
+          definition_version: number
+          domain: Database["public"]["Enums"]["form_domain"]
+          id: string
+          organization_id: string
+          published_at: string | null
+          status: string
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "organization_form_templates"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       set_membership_roles: {
         Args: {
           assigned_roles: Database["public"]["Enums"]["organization_role"][]
@@ -658,6 +861,35 @@ export type Database = {
           target_organization_id: string
         }
         Returns: undefined
+      }
+      submit_form_response: {
+        Args: {
+          response_answers: Json
+          response_recorded_at: string
+          target_organization_form_template_id: string
+          target_organization_id: string
+          target_player_id: string
+        }
+        Returns: {
+          answers: Json
+          created_at: string
+          definition_key: string
+          definition_version: number
+          domain: Database["public"]["Enums"]["form_domain"]
+          id: string
+          organization_form_template_id: string
+          organization_id: string
+          player_id: string
+          recorded_at: string
+          submitted_by_user_id: string | null
+          updated_at: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "form_responses"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       update_organization: {
         Args: {
@@ -709,6 +941,12 @@ export type Database = {
       }
     }
     Enums: {
+      form_domain:
+        | "wellness"
+        | "nutrition"
+        | "medical"
+        | "physical"
+        | "attendance"
       membership_status: "invited" | "active" | "suspended" | "left"
       organization_role:
         | "owner"
@@ -849,6 +1087,13 @@ export const Constants = {
   },
   public: {
     Enums: {
+      form_domain: [
+        "wellness",
+        "nutrition",
+        "medical",
+        "physical",
+        "attendance",
+      ],
       membership_status: ["invited", "active", "suspended", "left"],
       organization_role: [
         "owner",
@@ -863,3 +1108,4 @@ export const Constants = {
     },
   },
 } as const
+
