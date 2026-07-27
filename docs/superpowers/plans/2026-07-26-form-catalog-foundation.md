@@ -34,7 +34,7 @@ the step structure written inside each task:
 - Every write goes through a `security definer` RPC. Do not create `insert`, `update`, or `delete` RLS policies on the three new tables.
 - Every RPC inserts exactly one `public.audit_log` row in the same transaction.
 - `form_response.submitted` audit metadata must never contain answer values; they may be medical data.
-- All new SQL functions use `set search_path = ''` and schema-qualify every reference, including `pg_catalog` builtins.
+- All new SQL functions use `set search_path = ''` and schema-qualify every reference, including `pg_catalog` builtins. The exception is SQL grammar constructs — `coalesce`, `any`, `array[]`, casts — which perform no function lookup and cannot be schema-qualified. `pg_catalog.coalesce(...)` is an error, not a hardening.
 - New functions default to `execute` granted to `PUBLIC`. Every new function needs an explicit `revoke execute ... from public, anon` (and `authenticated` where it must stay internal) before any `grant`.
 - The response answers column is named `answers`, not `values`; `VALUES` is a reserved word in Postgres.
 - Do not import from `src/pages`, `src/components`, `src/legacy`, or `src/lib` in any new file.
@@ -1820,7 +1820,7 @@ begin
     answer_type := pg_catalog.jsonb_typeof(answer);
 
     if answer is null or answer_type = 'null' then
-      if pg_catalog.coalesce((field ->> 'required')::boolean, false) then
+      if coalesce((field ->> 'required')::boolean, false) then
         raise exception using
           errcode = 'P0001',
           message = pg_catalog.format(
@@ -2055,7 +2055,7 @@ begin
     activation.definition_version,
     target_player_id,
     actor_user_id,
-    pg_catalog.coalesce(response_recorded_at, pg_catalog.now()),
+    coalesce(response_recorded_at, pg_catalog.now()),
     response_answers
   )
   returning * into created_response;
