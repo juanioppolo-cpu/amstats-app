@@ -157,4 +157,57 @@ describe('FormsAdminPage', () => {
     );
   });
 
+  it('allows upgrading to a new version while the old one stays published', async () => {
+    const user = userEvent.setup();
+    const definitionV1 = { ...definition, version: 1 };
+    const definitionV2 = { ...definition, version: 2 };
+    stubs.listDefinitions.mockResolvedValue([definitionV2, definitionV1]);
+    stubs.listOrganizationTemplates.mockResolvedValue([
+      {
+        id: 'activation-1',
+        organizationId: 'org-1',
+        definitionKey: 'wellness.daily-checkin',
+        definitionVersion: 1,
+        domain: 'wellness' as const,
+        status: 'published' as const,
+        publishedAt: '2026-07-26T00:00:00Z',
+      },
+    ]);
+    stubs.publishTemplate.mockResolvedValue({
+      id: 'activation-1',
+      organizationId: 'org-1',
+      definitionKey: 'wellness.daily-checkin',
+      definitionVersion: 2,
+      domain: 'wellness',
+      status: 'published',
+      publishedAt: '2026-07-26T00:00:00Z',
+    });
+
+    renderPage();
+
+    const publishButtons = await screen.findAllByRole('button', {
+      name: 'Publicar',
+    });
+    expect(publishButtons).toHaveLength(2);
+
+    const enabledPublishButton = publishButtons.find(
+      (button) => !button.hasAttribute('disabled'),
+    );
+    const disabledPublishButton = publishButtons.find((button) =>
+      button.hasAttribute('disabled'),
+    );
+    expect(enabledPublishButton).toBeDefined();
+    expect(disabledPublishButton).toBeDefined();
+
+    await user.click(enabledPublishButton!);
+
+    await waitFor(() =>
+      expect(stubs.publishTemplate).toHaveBeenCalledWith(
+        'org-1',
+        'wellness.daily-checkin',
+        2,
+      ),
+    );
+  });
+
 });

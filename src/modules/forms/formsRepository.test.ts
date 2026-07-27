@@ -27,11 +27,28 @@ const activationRow = {
 };
 
 function selectClient(result: { data: unknown; error: unknown }) {
-  const order = vi.fn().mockResolvedValue(result);
-  const eq = vi.fn(() => ({ order }));
-  const select = vi.fn(() => ({ order, eq }));
+  const builder: {
+    eq: ReturnType<typeof vi.fn>;
+    order: ReturnType<typeof vi.fn>;
+    then: (
+      onFulfilled?: (value: typeof result) => unknown,
+      onRejected?: (reason: unknown) => unknown,
+    ) => Promise<unknown>;
+  } = {
+    eq: vi.fn(() => builder),
+    order: vi.fn(() => builder),
+    then: (onFulfilled, onRejected) =>
+      Promise.resolve(result).then(onFulfilled, onRejected),
+  };
+  const select = vi.fn(() => builder);
   const from = vi.fn(() => ({ select }));
-  return { client: { from } as never, from, select, eq, order };
+  return {
+    client: { from } as never,
+    from,
+    select,
+    eq: builder.eq,
+    order: builder.order,
+  };
 }
 
 describe('formsRepository reads', () => {
@@ -44,7 +61,8 @@ describe('formsRepository reads', () => {
     const definitions = await createFormsRepository(client).listDefinitions();
 
     expect(from).toHaveBeenCalledWith('form_template_definitions');
-    expect(order).toHaveBeenCalledWith('key');
+    expect(order).toHaveBeenNthCalledWith(1, 'key');
+    expect(order).toHaveBeenNthCalledWith(2, 'version', { ascending: false });
     expect(definitions).toEqual([
       {
         key: 'wellness.daily-checkin',
@@ -67,6 +85,17 @@ describe('formsRepository reads', () => {
 
     expect(eq).toHaveBeenCalledWith('organization_id', 'org-1');
     expect(templates[0]?.id).toBe('activation-1');
+  });
+
+  it('wraps a malformed fields payload in RepositoryError', async () => {
+    const { client } = selectClient({
+      data: [{ ...definitionRow, fields: [{ key: 'mood' }] }],
+      error: null,
+    });
+
+    await expect(
+      createFormsRepository(client).listDefinitions(),
+    ).rejects.toBeInstanceOf(RepositoryError);
   });
 });
 

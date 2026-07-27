@@ -135,10 +135,15 @@ export function FormsAdminPage() {
           <ul className="workspace-list">
             {definitions.data.map((definition) => {
               const activation = activationByKey.get(definition.key);
-              const isPublished = activation?.status === 'published';
+              const isPublished =
+                activation?.status === 'published' &&
+                activation.definitionVersion === definition.version;
 
               return (
-                <li className="workspace-list__item" key={definition.key}>
+                <li
+                  className="workspace-list__item"
+                  key={`${definition.key}@${definition.version}`}
+                >
                   <div>
                     <strong>{definition.title}</strong>
                     <span>

@@ -13,6 +13,17 @@ import type {
   OrganizationFormTemplate,
 } from './forms.types';
 
+function mapOrThrow<T>(operation: string, map: () => T): T {
+  try {
+    return map();
+  } catch (cause) {
+    throw new RepositoryError(operation, {
+      code: 'MAPPING_FAILED',
+      message: cause instanceof Error ? cause.message : String(cause),
+    });
+  }
+}
+
 export interface SubmitResponseInput {
   organizationId: string;
   organizationFormTemplateId: string;
@@ -50,13 +61,14 @@ export function createFormsRepository(
       const { data, error } = await client
         .from('form_template_definitions')
         .select('*')
-        .order('key');
+        .order('key')
+        .order('version', { ascending: false });
 
       if (error) {
         throw new RepositoryError('list form definitions', error);
       }
 
-      return data.map(mapDefinitionRow);
+      return mapOrThrow('list form definitions', () => data.map(mapDefinitionRow));
     },
 
     async listOrganizationTemplates(organizationId) {
@@ -70,7 +82,9 @@ export function createFormsRepository(
         throw new RepositoryError('list organization form templates', error);
       }
 
-      return data.map(mapOrganizationTemplateRow);
+      return mapOrThrow('list organization form templates', () =>
+        data.map(mapOrganizationTemplateRow),
+      );
     },
 
     async publishTemplate(organizationId, definitionKey, definitionVersion) {
@@ -84,7 +98,9 @@ export function createFormsRepository(
         throw new RepositoryError('publish form template', error);
       }
 
-      return mapOrganizationTemplateRow(data);
+      return mapOrThrow('publish form template', () =>
+        mapOrganizationTemplateRow(data),
+      );
     },
 
     async retireTemplate(organizationId, definitionKey) {
@@ -97,7 +113,9 @@ export function createFormsRepository(
         throw new RepositoryError('retire form template', error);
       }
 
-      return mapOrganizationTemplateRow(data);
+      return mapOrThrow('retire form template', () =>
+        mapOrganizationTemplateRow(data),
+      );
     },
 
     async submitResponse(input) {
@@ -113,7 +131,7 @@ export function createFormsRepository(
         throw new RepositoryError('submit form response', error);
       }
 
-      return mapResponseRow(data);
+      return mapOrThrow('submit form response', () => mapResponseRow(data));
     },
 
     async listResponses(organizationId, domain) {
@@ -128,7 +146,7 @@ export function createFormsRepository(
         throw new RepositoryError('list form responses', error);
       }
 
-      return data.map(mapResponseRow);
+      return mapOrThrow('list form responses', () => data.map(mapResponseRow));
     },
   };
 }
