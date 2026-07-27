@@ -1,5 +1,5 @@
 begin;
-select plan(24);
+select plan(40);
 
 insert into public.organization_form_templates (
   id,
@@ -431,6 +431,172 @@ select ok(
 select ok(
   not app_private.player_may_access_own('medical', 'read'),
   'a player may not read their own medical data'
+);
+reset role;
+select set_config('request.jwt.claim.sub', '', true);
+
+-- The matrix function, exercised across the previously untested cells.
+select set_config(
+  'request.jwt.claim.sub',
+  '20000000-0000-4000-8000-000000000001',
+  true
+);
+set local role authenticated;
+select ok(
+  app_private.has_form_domain_access(
+    '10000000-0000-4000-8000-000000000001',
+    'physical',
+    'read'
+  ),
+  'owner reads physical'
+);
+select ok(
+  app_private.has_form_domain_access(
+    '10000000-0000-4000-8000-000000000001',
+    'attendance',
+    'read'
+  ),
+  'owner reads attendance'
+);
+select ok(
+  app_private.has_form_domain_access(
+    '10000000-0000-4000-8000-000000000001',
+    'medical',
+    'write'
+  ),
+  'owner writes medical'
+);
+select ok(
+  app_private.has_form_domain_access(
+    '10000000-0000-4000-8000-000000000001',
+    'nutrition',
+    'write'
+  ),
+  'owner writes nutrition'
+);
+select ok(
+  app_private.has_form_domain_access(
+    '10000000-0000-4000-8000-000000000001',
+    'physical',
+    'write'
+  ),
+  'owner writes physical'
+);
+select is(
+  (
+    select pg_catalog.count(*)::integer
+    from public.organization_form_templates
+    where organization_id = '10000000-0000-4000-8000-000000000001'
+  ),
+  3,
+  'an active member reads their own organization activations'
+);
+reset role;
+select set_config('request.jwt.claim.sub', '', true);
+
+select set_config(
+  'request.jwt.claim.sub',
+  '20000000-0000-4000-8000-000000000003',
+  true
+);
+set local role authenticated;
+select ok(
+  app_private.has_form_domain_access(
+    '10000000-0000-4000-8000-000000000001',
+    'physical',
+    'read'
+  ),
+  'medical reads physical'
+);
+select ok(
+  not app_private.has_form_domain_access(
+    '10000000-0000-4000-8000-000000000001',
+    'attendance',
+    'read'
+  ),
+  'medical does not read attendance'
+);
+select ok(
+  app_private.has_form_domain_access(
+    '10000000-0000-4000-8000-000000000001',
+    'medical',
+    'write'
+  ),
+  'medical writes medical'
+);
+select ok(
+  not app_private.has_form_domain_access(
+    '10000000-0000-4000-8000-000000000001',
+    'nutrition',
+    'write'
+  ),
+  'medical does not write nutrition'
+);
+reset role;
+select set_config('request.jwt.claim.sub', '', true);
+
+select set_config(
+  'request.jwt.claim.sub',
+  '20000000-0000-4000-8000-000000000004',
+  true
+);
+set local role authenticated;
+select ok(
+  app_private.has_form_domain_access(
+    '10000000-0000-4000-8000-000000000001',
+    'nutrition',
+    'write'
+  ),
+  'nutritionist writes nutrition'
+);
+select ok(
+  not app_private.has_form_domain_access(
+    '10000000-0000-4000-8000-000000000001',
+    'physical',
+    'read'
+  ),
+  'nutritionist does not read physical'
+);
+reset role;
+select set_config('request.jwt.claim.sub', '', true);
+
+select set_config(
+  'request.jwt.claim.sub',
+  '20000000-0000-4000-8000-000000000005',
+  true
+);
+set local role authenticated;
+select ok(
+  app_private.has_form_domain_access(
+    '10000000-0000-4000-8000-000000000001',
+    'physical',
+    'read'
+  ),
+  'analyst reads physical'
+);
+select ok(
+  app_private.has_form_domain_access(
+    '10000000-0000-4000-8000-000000000001',
+    'attendance',
+    'read'
+  ),
+  'analyst reads attendance'
+);
+select ok(
+  not app_private.has_form_domain_access(
+    '10000000-0000-4000-8000-000000000001',
+    'attendance',
+    'write'
+  ),
+  'analyst does not write attendance'
+);
+select ok(
+  not app_private.has_form_domain_access(
+    '10000000-0000-4000-8000-000000000001',
+    'medical',
+    'read'
+  ),
+  'analyst does not read medical'
 );
 reset role;
 select set_config('request.jwt.claim.sub', '', true);
