@@ -20,6 +20,21 @@ const expected: Record<Capability, readonly OrganizationRole[]> = {
   'roster.read-self': ['player'],
   'roster.manage': ['owner', 'coach'],
   'audit.read': ['owner'],
+  'forms.manage': ['owner'],
+  'wellness.read': ['owner', 'coach', 'medical', 'nutritionist', 'analyst'],
+  'wellness.write': ['owner'],
+  'wellness.read-self': ['player'],
+  'wellness.write-self': ['player'],
+  'nutrition.read': ['owner', 'nutritionist'],
+  'nutrition.write': ['owner', 'nutritionist'],
+  'medical.read': ['owner', 'medical'],
+  'medical.write': ['owner', 'medical'],
+  'physical.read': ['owner', 'coach', 'medical', 'analyst'],
+  'physical.write': ['owner', 'coach'],
+  'physical.read-self': ['player'],
+  'attendance.read': ['owner', 'coach', 'analyst'],
+  'attendance.write': ['owner', 'coach'],
+  'attendance.read-self': ['player'],
 };
 
 describe('pilot capabilities', () => {
