@@ -16,6 +16,7 @@
     "preview": "vite preview",
     "typecheck": "tsc -b --pretty false",
     "typecheck:edge": "tsc -p tsconfig.edge.json --pretty false",
+    "db:types": "supabase gen types typescript --local > src/shared/api/database.types.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
