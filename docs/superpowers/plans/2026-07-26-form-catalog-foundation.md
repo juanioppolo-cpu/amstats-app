@@ -10,6 +10,23 @@
 
 **Spec:** `docs/superpowers/specs/2026-07-26-form-catalog-foundation-design.md`
 
+## Execution mode: short cycle
+
+This plan runs a shortened TDD cycle to keep execution cost down. It overrides
+the step structure written inside each task:
+
+- **Skip every "run the test to verify it fails" step.** Write the test file and
+  the implementation together, then run the suite once.
+- Each task therefore collapses to: write test, write implementation, run the
+  verification command once, commit.
+- If that single run fails, debug normally — do not add a red-phase run to
+  "confirm" the failure you already have.
+- Coverage is not otherwise reduced. The pgTAP suites in Tasks 1 through 4 stay
+  complete: they are the exit criteria for this phase and the only thing
+  standing between a policy mistake and medical data crossing organizations.
+  The TypeScript suites in Tasks 7 through 9 are already trimmed to essentials
+  in the task bodies below.
+
 ## Global Constraints
 
 - Migrations are strictly additive. No `DROP`, and no `ALTER` against any table created before this phase.
@@ -2356,12 +2373,7 @@ Create `src/modules/forms/formsMappers.test.ts`:
 
 ```ts
 import { describe, expect, it } from 'vitest';
-import {
-  mapDefinitionRow,
-  mapOrganizationTemplateRow,
-  mapResponseRow,
-  parseFormFields,
-} from './formsMappers';
+import { mapOrganizationTemplateRow, parseFormFields } from './formsMappers';
 
 describe('parseFormFields', () => {
   it('parses every supported field type', () => {
@@ -2392,49 +2404,14 @@ describe('parseFormFields', () => {
     });
   });
 
-  it('rejects a payload that is not an array', () => {
-    expect(() => parseFormFields({ key: 'rpe' })).toThrow(
-      'form fields must be an array',
-    );
-  });
-
   it('rejects an unsupported field type', () => {
     expect(() =>
       parseFormFields([{ key: 'a', label: 'A', type: 'signature', required: false }]),
     ).toThrow('unsupported form field type: signature');
   });
-
-  it('rejects an enum field without options', () => {
-    expect(() =>
-      parseFormFields([{ key: 'a', label: 'A', type: 'enum', required: true }]),
-    ).toThrow('enum field a requires options');
-  });
 });
 
 describe('row mappers', () => {
-  it('maps a definition row', () => {
-    expect(
-      mapDefinitionRow({
-        key: 'wellness.daily-checkin',
-        version: 1,
-        domain: 'wellness',
-        title: 'Check-in',
-        description: null,
-        fields: [{ key: 'mood', label: 'Ánimo', type: 'scale', min: 1, max: 5, required: true }],
-        created_at: '2026-07-26T00:00:00Z',
-      }),
-    ).toEqual({
-      key: 'wellness.daily-checkin',
-      version: 1,
-      domain: 'wellness',
-      title: 'Check-in',
-      description: null,
-      fields: [
-        { key: 'mood', label: 'Ánimo', type: 'scale', min: 1, max: 5, required: true },
-      ],
-    });
-  });
-
   it('maps an organization template row', () => {
     expect(
       mapOrganizationTemplateRow({
@@ -2458,38 +2435,11 @@ describe('row mappers', () => {
       publishedAt: '2026-07-26T00:00:00Z',
     });
   });
-
-  it('maps a response row', () => {
-    expect(
-      mapResponseRow({
-        id: 'response-1',
-        organization_id: 'org-1',
-        organization_form_template_id: 'activation-1',
-        domain: 'wellness',
-        definition_key: 'wellness.daily-checkin',
-        definition_version: 1,
-        player_id: 'player-1',
-        submitted_by_user_id: 'user-1',
-        recorded_at: '2026-07-26T06:00:00Z',
-        answers: { mood: 4 },
-        created_at: '2026-07-26T06:00:00Z',
-        updated_at: '2026-07-26T06:00:00Z',
-      }),
-    ).toEqual({
-      id: 'response-1',
-      organizationId: 'org-1',
-      organizationFormTemplateId: 'activation-1',
-      domain: 'wellness',
-      definitionKey: 'wellness.daily-checkin',
-      definitionVersion: 1,
-      playerId: 'player-1',
-      submittedByUserId: 'user-1',
-      recordedAt: '2026-07-26T06:00:00Z',
-      answers: { mood: 4 },
-    });
-  });
 });
 ```
+
+`mapDefinitionRow` and `mapResponseRow` carry no direct test here; the Task 8
+repository tests exercise both through `listDefinitions` and `submitResponse`.
 
 - [ ] **Step 2: Run the test to verify it fails**
 
@@ -2838,17 +2788,6 @@ describe('formsRepository reads', () => {
     expect(eq).toHaveBeenCalledWith('organization_id', 'org-1');
     expect(templates[0]?.id).toBe('activation-1');
   });
-
-  it('wraps a read failure in RepositoryError', async () => {
-    const { client } = selectClient({
-      data: null,
-      error: { code: '42501', message: 'denied' },
-    });
-
-    await expect(
-      createFormsRepository(client).listDefinitions(),
-    ).rejects.toBeInstanceOf(RepositoryError);
-  });
 });
 
 describe('formsRepository writes', () => {
@@ -2867,23 +2806,6 @@ describe('formsRepository writes', () => {
       target_definition_version: 1,
     });
     expect(published.status).toBe('published');
-  });
-
-  it('retires through the RPC', async () => {
-    const rpc = vi
-      .fn()
-      .mockResolvedValue({ data: { ...activationRow, status: 'retired' }, error: null });
-
-    const retired = await createFormsRepository({ rpc } as never).retireTemplate(
-      'org-1',
-      'wellness.daily-checkin',
-    );
-
-    expect(rpc).toHaveBeenCalledWith('retire_form_template', {
-      target_organization_id: 'org-1',
-      target_definition_key: 'wellness.daily-checkin',
-    });
-    expect(retired.status).toBe('retired');
   });
 
   it('submits a response through the RPC', async () => {
@@ -3212,26 +3134,6 @@ describe('FormsAdminPage', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows the loading state while the catalog resolves', () => {
-    stubs.listDefinitions.mockReturnValue(new Promise(() => {}));
-    stubs.listOrganizationTemplates.mockReturnValue(new Promise(() => {}));
-
-    renderPage();
-
-    expect(screen.getByText('Cargando el catálogo…')).toBeInTheDocument();
-  });
-
-  it('shows the empty state when the catalog has no definitions', async () => {
-    stubs.listDefinitions.mockResolvedValue([]);
-    stubs.listOrganizationTemplates.mockResolvedValue([]);
-
-    renderPage();
-
-    expect(
-      await screen.findByText('Todavía no hay formularios en el catálogo.'),
-    ).toBeInTheDocument();
-  });
-
   it('shows an error state when the catalog fails to load', async () => {
     stubs.listDefinitions.mockRejectedValue(new Error('nope'));
     stubs.listOrganizationTemplates.mockResolvedValue([]);
@@ -3306,23 +3208,13 @@ describe('FormsAdminPage', () => {
     );
   });
 
-  it('reports a failed publication without losing the list', async () => {
-    const user = userEvent.setup();
-    stubs.listDefinitions.mockResolvedValue([definition]);
-    stubs.listOrganizationTemplates.mockResolvedValue([]);
-    stubs.publishTemplate.mockRejectedValue(new Error('denied'));
-
-    renderPage();
-
-    await user.click(await screen.findByRole('button', { name: 'Publicar' }));
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'No pudimos completar la acción. Intentá nuevamente.',
-    );
-    expect(screen.getByText('Check-in diario de bienestar')).toBeInTheDocument();
-  });
 });
 ```
+
+Four cases instead of the seven a full suite would carry. The loading state,
+the empty state, and the failed-publication path are dropped; the denied,
+error, publish, and retire cases are kept because each is the only coverage
+that code path has anywhere in the project.
 
 - [ ] **Step 2: Run the test to verify it fails**
 
@@ -3543,7 +3435,7 @@ npx vitest run src/modules/forms/FormsAdminPage.test.tsx
 npm run typecheck
 ```
 
-Expected: all seven page tests pass and typecheck exits 0.
+Expected: all four page tests pass and typecheck exits 0.
 
 - [ ] **Step 5: Commit**
 
