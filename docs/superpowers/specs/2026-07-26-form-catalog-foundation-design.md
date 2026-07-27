@@ -114,7 +114,7 @@ Per-organization activation of a catalog definition.
 | `player_id` | `uuid` | |
 | `submitted_by_user_id` | `uuid` | nullable |
 | `recorded_at` | `timestamptz` | when the observation happened |
-| `values` | `jsonb` | answers keyed by field `key` |
+| `answers` | `jsonb` | answers keyed by field `key`; named `answers` rather than `values` because `VALUES` is a reserved word in Postgres |
 | `created_at`, `updated_at` | `timestamptz` | |
 
 - `foreign key (organization_id, organization_form_template_id, domain)`
@@ -267,7 +267,7 @@ Audit action `form_template.published`.
 Requires `owner`. Sets `status` to `retired`. Existing responses are retained;
 retiring blocks new submissions only. Audit action `form_template.retired`.
 
-### `public.submit_form_response(target_organization_id, target_organization_form_template_id, target_player_id, response_values, recorded_at)`
+### `public.submit_form_response(target_organization_id, target_organization_form_template_id, target_player_id, response_answers, response_recorded_at)`
 
 Authorizes as either staff write (`has_form_domain_access(..., 'write')`) or
 player self-write (`is_linked_player()` and the template domain is `wellness`).
@@ -275,8 +275,8 @@ Then:
 
 1. Loads the activation row and rejects anything not `published`.
 2. Verifies the player belongs to the same organization.
-3. Validates `response_values` against the definition's `fields` via
-   `app_private.validate_form_values(fields, values)`, which raises on a
+3. Validates `response_answers` against the definition's `fields` via
+   `app_private.validate_form_answers(fields, answers)`, which raises on a
    missing required field, an unknown key, or a value that does not match its
    field type and bounds.
 4. Inserts the response, snapshotting `definition_key`, `definition_version`,
