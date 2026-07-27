@@ -1,5 +1,5 @@
 begin;
-select plan(40);
+select plan(42);
 
 insert into public.organization_form_templates (
   id,
@@ -208,6 +208,33 @@ select is_empty(
     where domain = 'medical'
   $$,
   'player never reads a medical response about themselves'
+);
+reset role;
+select set_config('request.jwt.claim.sub', '', true);
+
+-- A suspended membership grants no access, even within the same
+-- organization.
+select set_config(
+  'request.jwt.claim.sub',
+  '20000000-0000-4000-8000-000000000008',
+  true
+);
+set local role authenticated;
+select is(
+  (
+    select pg_catalog.count(*)::integer
+    from public.form_responses
+  ),
+  0,
+  'a suspended coach reads no form responses'
+);
+select is(
+  (
+    select pg_catalog.count(*)::integer
+    from public.organization_form_templates
+  ),
+  0,
+  'a suspended coach reads no template activations'
 );
 reset role;
 select set_config('request.jwt.claim.sub', '', true);

@@ -377,6 +377,12 @@ begin
       message = 'authentication required';
   end if;
 
+  if not app_private.is_active_member(target_organization_id) then
+    raise exception using
+      errcode = 'P0001',
+      message = 'form write permission required';
+  end if;
+
   select *
   into activation
   from public.organization_form_templates template

@@ -1,5 +1,5 @@
 begin;
-select plan(15);
+select plan(18);
 
 select ok(
   not has_table_privilege('service_role', target.table_name, privilege_name),
@@ -36,6 +36,33 @@ from (
     ('SELECT'),
     ('UPDATE')
 ) as target(privilege_name);
+
+select ok(
+  not has_table_privilege(
+    'service_role',
+    'public.form_template_definitions',
+    'TRUNCATE'
+  ),
+  'service role has no direct TRUNCATE on public.form_template_definitions'
+);
+
+select ok(
+  not has_table_privilege(
+    'service_role',
+    'public.organization_form_templates',
+    'TRUNCATE'
+  ),
+  'service role has no direct TRUNCATE on public.organization_form_templates'
+);
+
+select ok(
+  not has_table_privilege(
+    'service_role',
+    'public.form_responses',
+    'TRUNCATE'
+  ),
+  'service role has no direct TRUNCATE on public.form_responses'
+);
 
 select * from finish();
 rollback;

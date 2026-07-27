@@ -1,5 +1,5 @@
 begin;
-select plan(23);
+select plan(26);
 
 create function pg_temp.audit_event_count(
   requested_action text,
@@ -16,6 +16,15 @@ as $$
   where event.action = requested_action
     and event.target_id = requested_target_id;
 $$;
+
+select ok(
+  not has_function_privilege(
+    'authenticated',
+    'app_private.validate_form_answers(jsonb, jsonb)',
+    'EXECUTE'
+  ),
+  'authenticated cannot execute the answer validator directly'
+);
 
 select set_config(
   'request.jwt.claim.sub',
@@ -246,6 +255,24 @@ select public.publish_form_template(
   'wellness.daily-checkin',
   1
 );
+
+select throws_ok(
+  $$
+    select public.submit_form_response(
+      '10000000-0000-4000-8000-000000000001',
+      pg_temp.activation_id(
+        '10000000-0000-4000-8000-000000000001',
+        'wellness.daily-checkin'
+      ),
+      '40000000-0000-4000-8000-000000000001',
+      '{"sleep_quality": 9, "fatigue": 2, "muscle_soreness": 2, "stress": 1, "mood": 4}'::jsonb,
+      pg_catalog.now()
+    )
+  $$,
+  'P0001',
+  'field sleep_quality is outside its allowed range',
+  'an out-of-range scale value is rejected'
+);
 reset role;
 select set_config('request.jwt.claim.sub', '', true);
 
@@ -473,6 +500,40 @@ select is(
   2,
   'exactly the two successful submissions were audited'
 );
+
+-- A pgTAP file runs inside one transaction, so now() is frozen for its
+-- whole duration. To prove republishing preserves published_at rather
+-- than comparing a value to itself, seed a distinct timestamp first,
+-- outside any impersonation so RLS cannot block the update.
+update public.organization_form_templates
+set published_at = timestamptz '2001-01-01 00:00:00+00'
+where organization_id = '10000000-0000-4000-8000-000000000001'
+  and definition_key = 'attendance.session';
+
+select set_config(
+  'request.jwt.claim.sub',
+  '20000000-0000-4000-8000-000000000001',
+  true
+);
+set local role authenticated;
+select public.publish_form_template(
+  '10000000-0000-4000-8000-000000000001',
+  'attendance.session',
+  1
+);
+select is(
+  (
+    select activation.published_at
+    from public.organization_form_templates activation
+    where activation.organization_id
+          = '10000000-0000-4000-8000-000000000001'
+      and activation.definition_key = 'attendance.session'
+  ),
+  timestamptz '2001-01-01 00:00:00+00',
+  'republishing an already-published activation preserves published_at'
+);
+reset role;
+select set_config('request.jwt.claim.sub', '', true);
 
 select * from finish();
 rollback;

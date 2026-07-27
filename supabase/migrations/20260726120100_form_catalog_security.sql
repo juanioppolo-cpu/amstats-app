@@ -83,7 +83,7 @@ revoke all on table
   public.form_template_definitions,
   public.organization_form_templates,
   public.form_responses
-from public, anon, authenticated;
+from public, anon, authenticated, service_role;
 
 grant select on public.form_template_definitions to authenticated;
 grant select on public.organization_form_templates to authenticated;
@@ -93,11 +93,18 @@ alter table public.form_template_definitions enable row level security;
 alter table public.organization_form_templates enable row level security;
 alter table public.form_responses enable row level security;
 
-create policy form_template_definitions_select_authenticated
+create policy form_template_definitions_select_active_member
 on public.form_template_definitions
 for select
 to authenticated
-using (true);
+using (
+  (select exists (
+    select 1
+    from public.organization_memberships membership
+    where membership.user_id = (select auth.uid())
+      and membership.status = 'active'
+  ))
+);
 
 create policy organization_form_templates_select_active_member
 on public.organization_form_templates
