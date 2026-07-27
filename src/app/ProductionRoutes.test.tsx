@@ -105,6 +105,18 @@ describe('ProductionRoutes authorization wiring', () => {
       expectedHeading: 'Administrar plantel',
     },
     {
+      path: '/admin/forms',
+      capability: 'forms.manage',
+      roles: ['coach'] as OrganizationRole[],
+      expectedHeading: '403 Forbidden',
+    },
+    {
+      path: '/admin/forms',
+      capability: 'forms.manage',
+      roles: ['owner'] as OrganizationRole[],
+      expectedHeading: 'Formularios',
+    },
+    {
       path: '/admin/members',
       capability: 'members.manage',
       roles: ['coach'] as OrganizationRole[],

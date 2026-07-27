@@ -22,6 +22,7 @@ import { LoginPage } from '@/modules/auth/LoginPage';
 import { MembershipPendingPage } from '@/modules/auth/MembershipPendingPage';
 import { useAuth } from '@/modules/auth/useAuth';
 import { can } from '@/modules/authorization/capabilities';
+import { FormsAdminPage } from '@/modules/forms/FormsAdminPage';
 import { MembersPage } from '@/modules/organizations/MembersPage';
 import { OrganizationSettingsPage } from '@/modules/organizations/OrganizationSettingsPage';
 import { RosterAdminPage } from '@/modules/roster/RosterAdminPage';
@@ -71,6 +72,9 @@ function ProductionShell() {
           <NavLink to="/roster">Plantel</NavLink>
           {can(roles, routePolicy['/admin/roster']) && (
             <NavLink to="/admin/roster">Administrar plantel</NavLink>
+          )}
+          {can(roles, routePolicy['/admin/forms']) && (
+            <NavLink to="/admin/forms">Formularios</NavLink>
           )}
           {can(roles, routePolicy['/admin/members']) && (
             <NavLink to="/admin/members">Miembros</NavLink>
@@ -201,6 +205,13 @@ export function ProductionRoutes() {
               }
             >
               <Route path="/admin/roster" element={<RosterAdminPage />} />
+            </Route>
+            <Route
+              element={
+                <RequireCapability capability={routePolicy['/admin/forms']} />
+              }
+            >
+              <Route path="/admin/forms" element={<FormsAdminPage />} />
             </Route>
             <Route
               element={
