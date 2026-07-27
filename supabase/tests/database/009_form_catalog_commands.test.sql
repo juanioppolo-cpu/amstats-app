@@ -1,5 +1,5 @@
 begin;
-select plan(10);
+select plan(23);
 
 create function pg_temp.audit_event_count(
   requested_action text,
@@ -169,6 +169,310 @@ select throws_ok(
 );
 reset role;
 select set_config('request.jwt.claim.sub', '', true);
+
+-- Resolving an activation id must not itself be subject to RLS, or an
+-- assertion about a cross-organization caller would fail on a null argument
+-- instead of on the permission boundary it is meant to prove.
+create function pg_temp.activation_id(
+  target_organization_id uuid,
+  target_definition_key text
+)
+returns uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select activation.id
+  from public.organization_form_templates activation
+  where activation.organization_id = target_organization_id
+    and activation.definition_key = target_definition_key;
+$$;
+
+insert into public.players (
+  id,
+  organization_id,
+  full_name,
+  sport,
+  position
+)
+values (
+  '40000000-0000-4000-8000-000000000009',
+  '10000000-0000-4000-8000-000000000001',
+  'Player Other Local',
+  'rugby',
+  'Center'
+);
+
+select set_config(
+  'request.jwt.claim.sub',
+  '20000000-0000-4000-8000-000000000001',
+  true
+);
+set local role authenticated;
+select public.publish_form_template(
+  '10000000-0000-4000-8000-000000000001',
+  'attendance.session',
+  1
+);
+select public.publish_form_template(
+  '10000000-0000-4000-8000-000000000001',
+  'medical.injury-report',
+  1
+);
+
+-- The owner holds wellness write, so this reaches the publication check
+-- rather than stopping at the permission check.
+select throws_ok(
+  $$
+    select public.submit_form_response(
+      '10000000-0000-4000-8000-000000000001',
+      pg_temp.activation_id(
+        '10000000-0000-4000-8000-000000000001',
+        'wellness.daily-checkin'
+      ),
+      '40000000-0000-4000-8000-000000000001',
+      '{"sleep_quality": 4, "fatigue": 2, "muscle_soreness": 2, "stress": 1, "mood": 4}'::jsonb,
+      pg_catalog.now()
+    )
+  $$,
+  'P0001',
+  'form template is not published',
+  'a retired template rejects new submissions'
+);
+
+select public.publish_form_template(
+  '10000000-0000-4000-8000-000000000001',
+  'wellness.daily-checkin',
+  1
+);
+reset role;
+select set_config('request.jwt.claim.sub', '', true);
+
+select set_config(
+  'request.jwt.claim.sub',
+  '20000000-0000-4000-8000-000000000002',
+  true
+);
+set local role authenticated;
+
+select is(
+  (
+    select response.domain::text
+    from public.submit_form_response(
+      '10000000-0000-4000-8000-000000000001',
+      pg_temp.activation_id(
+        '10000000-0000-4000-8000-000000000001',
+        'attendance.session'
+      ),
+      '40000000-0000-4000-8000-000000000001',
+      '{"status": "present"}'::jsonb,
+      pg_catalog.now()
+    ) as response
+  ),
+  'attendance',
+  'a coach submits an attendance response'
+);
+
+select throws_ok(
+  $$
+    select public.submit_form_response(
+      '10000000-0000-4000-8000-000000000001',
+      pg_temp.activation_id(
+        '10000000-0000-4000-8000-000000000001',
+        'medical.injury-report'
+      ),
+      '40000000-0000-4000-8000-000000000001',
+      '{"body_area": "knee", "injury_type": "Esguince", "severity": "moderate"}'::jsonb,
+      pg_catalog.now()
+    )
+  $$,
+  'P0001',
+  'form write permission required',
+  'a coach cannot submit a medical response'
+);
+
+select throws_ok(
+  $$
+    select public.submit_form_response(
+      '10000000-0000-4000-8000-000000000001',
+      pg_temp.activation_id(
+        '10000000-0000-4000-8000-000000000001',
+        'attendance.session'
+      ),
+      '40000000-0000-4000-8000-000000000001',
+      '{}'::jsonb,
+      pg_catalog.now()
+    )
+  $$,
+  'P0001',
+  'missing required field: status',
+  'a missing required field is rejected'
+);
+
+select throws_ok(
+  $$
+    select public.submit_form_response(
+      '10000000-0000-4000-8000-000000000001',
+      pg_temp.activation_id(
+        '10000000-0000-4000-8000-000000000001',
+        'attendance.session'
+      ),
+      '40000000-0000-4000-8000-000000000001',
+      '{"status": "present", "smuggled": 1}'::jsonb,
+      pg_catalog.now()
+    )
+  $$,
+  'P0001',
+  'unknown field: smuggled',
+  'an unknown field is rejected'
+);
+
+select throws_ok(
+  $$
+    select public.submit_form_response(
+      '10000000-0000-4000-8000-000000000001',
+      pg_temp.activation_id(
+        '10000000-0000-4000-8000-000000000001',
+        'attendance.session'
+      ),
+      '40000000-0000-4000-8000-000000000001',
+      '{"status": "teleported"}'::jsonb,
+      pg_catalog.now()
+    )
+  $$,
+  'P0001',
+  'field status is not an allowed option',
+  'an out-of-enum value is rejected'
+);
+reset role;
+select set_config('request.jwt.claim.sub', '', true);
+
+select set_config(
+  'request.jwt.claim.sub',
+  '20000000-0000-4000-8000-000000000006',
+  true
+);
+set local role authenticated;
+
+select is(
+  (
+    select response.domain::text
+    from public.submit_form_response(
+      '10000000-0000-4000-8000-000000000001',
+      pg_temp.activation_id(
+        '10000000-0000-4000-8000-000000000001',
+        'wellness.daily-checkin'
+      ),
+      '40000000-0000-4000-8000-000000000001',
+      '{"sleep_quality": 4, "fatigue": 2, "muscle_soreness": 2, "stress": 1, "mood": 4}'::jsonb,
+      pg_catalog.now()
+    ) as response
+  ),
+  'wellness',
+  'a player submits their own wellness check-in'
+);
+
+select throws_ok(
+  $$
+    select public.submit_form_response(
+      '10000000-0000-4000-8000-000000000001',
+      pg_temp.activation_id(
+        '10000000-0000-4000-8000-000000000001',
+        'attendance.session'
+      ),
+      '40000000-0000-4000-8000-000000000001',
+      '{"status": "present"}'::jsonb,
+      pg_catalog.now()
+    )
+  $$,
+  'P0001',
+  'form write permission required',
+  'a player cannot submit outside wellness'
+);
+
+select throws_ok(
+  $$
+    select public.submit_form_response(
+      '10000000-0000-4000-8000-000000000001',
+      pg_temp.activation_id(
+        '10000000-0000-4000-8000-000000000001',
+        'wellness.daily-checkin'
+      ),
+      '40000000-0000-4000-8000-000000000009',
+      '{"sleep_quality": 4, "fatigue": 2, "muscle_soreness": 2, "stress": 1, "mood": 4}'::jsonb,
+      pg_catalog.now()
+    )
+  $$,
+  'P0001',
+  'form write permission required',
+  'a player cannot submit wellness for another player'
+);
+reset role;
+select set_config('request.jwt.claim.sub', '', true);
+
+select set_config(
+  'request.jwt.claim.sub',
+  '20000000-0000-4000-8000-000000000009',
+  true
+);
+set local role authenticated;
+select throws_ok(
+  $$
+    select public.submit_form_response(
+      '10000000-0000-4000-8000-000000000001',
+      pg_temp.activation_id(
+        '10000000-0000-4000-8000-000000000001',
+        'attendance.session'
+      ),
+      '40000000-0000-4000-8000-000000000001',
+      '{"status": "present"}'::jsonb,
+      pg_catalog.now()
+    )
+  $$,
+  'P0001',
+  'form write permission required',
+  'organization two cannot submit a response into organization one'
+);
+reset role;
+select set_config('request.jwt.claim.sub', '', true);
+
+-- Audit assertions run outside impersonation so that the audit_log policy
+-- cannot make an is_empty assertion pass for the wrong reason.
+select is(
+  (
+    select pg_temp.audit_event_count(
+      'form_response.submitted',
+      (
+        select response.id::text
+        from public.form_responses response
+        where response.domain = 'attendance'
+      )
+    )::integer
+  ),
+  1,
+  'submitting writes exactly one audit event'
+);
+
+select is_empty(
+  $$
+    select event.id
+    from public.audit_log event
+    where event.action = 'form_response.submitted'
+      and event.metadata ? 'answers'
+  $$,
+  'the submission audit event never carries answer values'
+);
+
+select is(
+  (
+    select pg_catalog.count(*)::integer
+    from public.audit_log event
+    where event.action = 'form_response.submitted'
+  ),
+  2,
+  'exactly the two successful submissions were audited'
+);
 
 select * from finish();
 rollback;
