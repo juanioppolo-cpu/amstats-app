@@ -3606,6 +3606,9 @@ drop table if exists public.form_template_definitions;
 drop function if exists app_private.player_may_access_own(public.form_domain, text);
 drop function if exists app_private.has_form_domain_access(uuid, public.form_domain, text);
 drop type if exists public.form_domain;
+
+delete from supabase_migrations.schema_migrations
+where version in ('20260726120000', '20260726120100', '20260726120200');
 ```
 
-This touches no platform table. It loses only form catalog data created after the rollout.
+This touches no platform table. It loses only form catalog data created after the rollout. A database rollback must be paired with reverting the frontend to a commit before this branch, because `/admin/forms` and the forms repository will error against the missing tables.
