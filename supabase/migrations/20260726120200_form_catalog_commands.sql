@@ -187,7 +187,9 @@ declare
   known_keys text[] := array[]::text[];
   extra_key text;
 begin
-  if pg_catalog.jsonb_typeof(submitted_answers) <> 'object' then
+  if submitted_answers is null
+    or pg_catalog.jsonb_typeof(submitted_answers) <> 'object'
+  then
     raise exception using
       errcode = 'P0001',
       message = 'answers must be a JSON object';
@@ -227,6 +229,14 @@ begin
             );
         end if;
         numeric_value := answer_text::numeric;
+        if not (field ? 'min') or not (field ? 'max') then
+          raise exception using
+            errcode = 'P0001',
+            message = pg_catalog.format(
+              'field %s has an incomplete scale definition',
+              field_key
+            );
+        end if;
         if numeric_value <> pg_catalog.trunc(numeric_value)
           or numeric_value < (field ->> 'min')::numeric
           or numeric_value > (field ->> 'max')::numeric
@@ -301,6 +311,14 @@ begin
               );
         end;
       when 'enum' then
+        if not (field ? 'options') then
+          raise exception using
+            errcode = 'P0001',
+            message = pg_catalog.format(
+              'field %s has an incomplete enum definition',
+              field_key
+            );
+        end if;
         if answer_type <> 'string'
           or not (field -> 'options' ? answer_text)
         then
@@ -385,7 +403,10 @@ begin
       target_player_id
     );
 
-  if not (writes_as_staff or writes_as_player) then
+  if not (
+    coalesce(writes_as_staff, false)
+    or coalesce(writes_as_player, false)
+  ) then
     raise exception using
       errcode = 'P0001',
       message = 'form write permission required';
@@ -413,6 +434,12 @@ begin
   from public.form_template_definitions definition
   where definition.key = activation.definition_key
     and definition.version = activation.definition_version;
+
+  if definition_fields is null then
+    raise exception using
+      errcode = 'P0001',
+      message = 'form template definition not found';
+  end if;
 
   perform app_private.validate_form_answers(
     definition_fields,
