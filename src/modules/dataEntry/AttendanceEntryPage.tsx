@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '@/modules/auth/useAuth';
 import { can } from '@/modules/authorization/capabilities';
@@ -28,9 +28,10 @@ export function AttendanceEntryPage() {
   );
 
   const [date, setDate] = useState(todayAsDateInput);
-  const [statusByPlayerId, setStatusByPlayerId] = useState<
-    Record<string, string>
-  >({});
+  // Only what the coach changed in this sitting. What is displayed is this
+  // laid over what the server already holds, so the recorded state never has
+  // to be copied into state and cannot go stale.
+  const [edits, setEdits] = useState<Record<string, string>>({});
   const [actionError, setActionError] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
 
@@ -80,19 +81,16 @@ export function AttendanceEntryPage() {
 
   // The grid opens showing what is already recorded for the chosen date, so a
   // correction starts from the current state rather than from blank.
-  const recordedData = recorded.data;
-  useEffect(() => {
-    if (!recordedData) return;
-    const next: Record<string, string> = {};
-    for (const response of recordedData) {
+  const statusByPlayerId = useMemo(() => {
+    const merged: Record<string, string> = {};
+    for (const response of recorded.data ?? []) {
       const status = response.answers.status;
       if (typeof status === 'string') {
-        next[response.playerId] = status;
+        merged[response.playerId] = status;
       }
     }
-    setStatusByPlayerId(next);
-    setSavedAt(null);
-  }, [recordedData]);
+    return { ...merged, ...edits };
+  }, [edits, recorded.data]);
 
   const submit = useMutation({
     mutationFn: (input: {
@@ -109,6 +107,8 @@ export function AttendanceEntryPage() {
       }),
     onSuccess: async (_data, variables) => {
       setSavedAt(variables.recordedAt);
+      // The server is now the source of truth for what was just written.
+      setEdits({});
       await queryClient.invalidateQueries({
         queryKey: [
           'organization',
@@ -191,7 +191,11 @@ export function AttendanceEntryPage() {
             <input
               disabled={submit.isPending}
               id="attendance-date"
-              onChange={(event) => setDate(event.target.value)}
+              onChange={(event) => {
+                setDate(event.target.value);
+                setEdits({});
+                setActionError(null);
+              }}
               type="date"
               value={date}
             />
@@ -238,7 +242,7 @@ export function AttendanceEntryPage() {
                           disabled={submit.isPending}
                           name={`attendance-${player.id}`}
                           onChange={() =>
-                            setStatusByPlayerId((current) => ({
+                            setEdits((current) => ({
                               ...current,
                               [player.id]: state.value,
                             }))
