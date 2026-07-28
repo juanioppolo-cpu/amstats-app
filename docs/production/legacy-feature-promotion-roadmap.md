@@ -27,12 +27,13 @@ Producción expone actualmente:
 - configuración básica de la organización;
 - una ruta de auditoría informativa, todavía sin consulta de eventos;
 - el catálogo de formularios en `/admin/forms`, con publicación y retiro por
-  organización (Fase 1, desplegada el 2026-07-27).
+  organización (Fase 1, desplegada el 2026-07-27);
+- la carga de datos en `/data-entry`, con grilla de asistencia por plantel y
+  fecha y un formulario dinámico genérico (Fase 2).
 
-La Fase 1 entrega el contrato de datos, no la captura. `submit_form_response`
-y `formsRepository.submitResponse` existen y están probados, pero ninguna
-pantalla los invoca todavía: publicar una plantilla la activa para la
-organización y nada más. La carga de respuestas es la Fase 2.
+Estado: Fases 1 y 2 completas. La Fase 3 promueve wellness, nutrición,
+medicina y preparación física como entregas independientes, cada una con su
+pantalla de dominio y su consulta histórica.
 
 ## Despliegue
 
@@ -60,7 +61,7 @@ pruebas propias.
 | Dominio | Implementación histórica | Destino productivo sugerido | Dependencias principales |
 |---|---|---|---|
 | Calendario | `/calendar`, agenda, día, semana, mes, equipo, turnos y plantillas | `/calendar` | equipos, atletas, miembros, zonas horarias y RLS |
-| Carga de datos | `/data-entry` y formularios físicos, asistencia, antropometría y formularios dinámicos | `/data-entry`, `/forms/:templateId` | catálogo de formularios, respuestas, capacidades y auditoría |
+| ~~Carga de datos~~ | promovida en la Fase 2 salvo la importación CSV, que exige idempotencia y errores por fila | `/data-entry` | — |
 | Wellness | check-in y dashboard de predisposición | `/wellness`, `/dashboards/wellness` | formularios, respuestas temporales y visibilidad médica |
 | Nutrición | formularios y dashboard antropométrico | `/nutrition`, `/dashboards/nutrition` | mediciones, unidades y acceso a datos sensibles |
 | Medicina | partes de lesiones y dashboard médico | `/medical`, `/dashboards/medical` | clasificación de datos sensibles y políticas más restrictivas |

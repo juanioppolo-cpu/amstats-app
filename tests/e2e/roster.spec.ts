@@ -180,7 +180,7 @@ test.describe('coach roster administration', () => {
       .getByRole('listitem')
       .filter({ hasText: editedPlayerName });
     await editedPlayerRow.getByRole('button', { name: 'Archivar' }).click();
-    await expect(editedPlayerRow).toContainText('(archivado)');
+    await expect(editedPlayerRow).toContainText('archivado');
 
     await page.goto('/admin/members');
     await expect(

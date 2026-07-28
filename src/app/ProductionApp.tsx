@@ -153,6 +153,26 @@ export function ProductionHome() {
           </span>
         </Link>
 
+        <Link
+          className="production-feature-card"
+          to="/data-entry"
+        >
+          <span className="production-feature-card__icon" aria-hidden="true">
+            02
+          </span>
+          <div>
+            <span className="production-eyebrow">Función disponible</span>
+            <h2>Carga de datos</h2>
+            <p>
+              Registrá la asistencia del plantel y completá los formularios
+              habilitados para tu rol.
+            </p>
+          </div>
+          <span className="production-feature-card__action">
+            Cargar datos <span aria-hidden="true">→</span>
+          </span>
+        </Link>
+
         <div className="production-roadmap">
           <span className="production-eyebrow">Próximamente</span>
           <h2>Más herramientas en camino</h2>
@@ -162,7 +182,6 @@ export function ProductionHome() {
           </p>
           <ul aria-label="Módulos próximos">
             <li>Calendario</li>
-            <li>Carga de datos</li>
             <li>Dashboards</li>
             <li>Informes</li>
             <li>Secuencias de juego</li>

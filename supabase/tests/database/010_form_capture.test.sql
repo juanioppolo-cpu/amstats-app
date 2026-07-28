@@ -76,6 +76,10 @@ as $$
     and activation.definition_key = target_definition_key;
 $$;
 
+-- These counters must not see rows left behind by an end-to-end run, so they
+-- are scoped to what this transaction creates. audit_log.created_at defaults
+-- to now(), which is fixed at transaction start, so every event this file
+-- writes lands on that instant and every earlier one is strictly below it.
 create function pg_temp.audit_event_count(requested_action text)
 returns integer
 language sql
@@ -85,7 +89,8 @@ set search_path = ''
 as $$
   select pg_catalog.count(*)::integer
   from public.audit_log event
-  where event.action = requested_action;
+  where event.action = requested_action
+    and event.created_at >= pg_catalog.now();
 $$;
 
 create function pg_temp.latest_batch_metadata()
@@ -98,10 +103,12 @@ as $$
   select event.metadata
   from public.audit_log event
   where event.action = 'form_response.batch_submitted'
-  order by event.created_at desc, event.id desc
+    and event.created_at >= pg_catalog.now()
+  order by event.id desc
   limit 1;
 $$;
 
+-- The sessions this file records all fall inside one week of July 2026.
 create function pg_temp.response_count()
 returns integer
 language sql
@@ -109,7 +116,11 @@ stable
 security definer
 set search_path = ''
 as $$
-  select pg_catalog.count(*)::integer from public.form_responses;
+  select pg_catalog.count(*)::integer
+  from public.form_responses response
+  where response.organization_id = '10000000-0000-4000-8000-000000000001'
+    and response.recorded_at >= '2026-07-20T00:00:00Z'::timestamptz
+    and response.recorded_at < '2026-07-23T00:00:00Z'::timestamptz;
 $$;
 
 create function pg_temp.stored_answers(target_player_id uuid)
@@ -122,7 +133,8 @@ as $$
   select response.answers
   from public.form_responses response
   where response.player_id = target_player_id
-    and response.domain = 'attendance';
+    and response.domain = 'attendance'
+    and response.recorded_at = '2026-07-20T00:00:00Z'::timestamptz;
 $$;
 
 insert into public.players (id, organization_id, full_name, sport, position)

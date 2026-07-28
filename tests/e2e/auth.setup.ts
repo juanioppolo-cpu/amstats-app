@@ -43,7 +43,11 @@ for (const account of accounts) {
     await page.goto('/');
     if (account.membership === 'active') {
       await expect(page).toHaveURL(/\/$/);
-      await expect(page.getByRole('heading', { name: 'AMS' })).toBeVisible();
+      // The production shell's brand. There is no heading named "AMS" and
+      // never was, so the previous assertion could only ever time out.
+      await expect(
+        page.getByRole('link', { name: 'AMS — Inicio' }),
+      ).toBeVisible();
     } else {
       await expect(page).toHaveURL(/\/membership-pending$/);
       await expect(
