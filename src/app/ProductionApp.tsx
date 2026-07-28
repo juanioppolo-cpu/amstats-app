@@ -24,6 +24,7 @@ import { useAuth } from '@/modules/auth/useAuth';
 import { can } from '@/modules/authorization/capabilities';
 import { AttendanceEntryPage } from '@/modules/dataEntry/AttendanceEntryPage';
 import { DataEntryHubPage } from '@/modules/dataEntry/DataEntryHubPage';
+import { FormEntryPage } from '@/modules/dataEntry/FormEntryPage';
 import { FormsAdminPage } from '@/modules/forms/FormsAdminPage';
 import { MembersPage } from '@/modules/organizations/MembersPage';
 import { OrganizationSettingsPage } from '@/modules/organizations/OrganizationSettingsPage';
@@ -208,6 +209,10 @@ export function ProductionRoutes() {
               }
             >
               <Route path="/data-entry" element={<DataEntryHubPage />} />
+              <Route
+                path="/data-entry/form/:definitionKey"
+                element={<FormEntryPage />}
+              />
             </Route>
             <Route
               element={
