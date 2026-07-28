@@ -891,6 +891,34 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      submit_form_response_batch: {
+        Args: {
+          response_entries: Json
+          response_recorded_at: string
+          target_organization_form_template_id: string
+          target_organization_id: string
+        }
+        Returns: {
+          answers: Json
+          created_at: string
+          definition_key: string
+          definition_version: number
+          domain: Database["public"]["Enums"]["form_domain"]
+          id: string
+          organization_form_template_id: string
+          organization_id: string
+          player_id: string
+          recorded_at: string
+          submitted_by_user_id: string | null
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "form_responses"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       update_organization: {
         Args: {
           organization_name: string
