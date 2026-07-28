@@ -2,29 +2,16 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { useAuth } from '@/modules/auth/useAuth';
-import { can, type Capability } from '@/modules/authorization/capabilities';
+import { can } from '@/modules/authorization/capabilities';
 import { createFormsRepository } from '@/modules/forms/formsRepository';
-import type { FormDomain } from '@/modules/forms/forms.types';
 import { getSupabaseBrowserClient } from '@/shared/api/supabase';
 import type { WritableTemplate } from './dataEntry.types';
-
-export const domainLabels: Readonly<Record<FormDomain, string>> = {
-  wellness: 'Bienestar',
-  nutrition: 'Nutrición',
-  medical: 'Medicina',
-  physical: 'Preparación física',
-  attendance: 'Asistencia',
-};
-
-export function writeCapabilityFor(domain: FormDomain): Capability {
-  return `${domain}.write` as Capability;
-}
-
-export function entryPathFor(template: WritableTemplate): string {
-  return template.definition.domain === 'attendance'
-    ? '/data-entry/attendance'
-    : `/data-entry/form/${template.template.definitionKey}`;
-}
+import {
+  domainLabels,
+  entryPathFor,
+  resolveWritableTemplates,
+  writeCapabilityFor,
+} from './dataEntryCatalog';
 
 export function DataEntryHubPage() {
   const { session, isLoading: isAuthLoading } = useAuth();
@@ -35,7 +22,12 @@ export function DataEntryHubPage() {
 
   const organizationId =
     session.status === 'active' ? session.activeOrganizationId : null;
-  const roles = session.status === 'active' ? session.roles : [];
+  // Memoised because an inline `[]` fallback would be a new reference on every
+  // render, invalidating the memo below.
+  const roles = useMemo(
+    () => (session.status === 'active' ? session.roles : []),
+    [session],
+  );
   const allowed = session.status === 'active' && can(roles, 'data-entry.access');
   const enabled = Boolean(organizationId && allowed);
 
@@ -50,27 +42,15 @@ export function DataEntryHubPage() {
     enabled,
   });
 
-  const writable: WritableTemplate[] = useMemo(() => {
-    const definitionByKeyVersion = new Map(
-      (definitions.data ?? []).map((definition) => [
-        `${definition.key}@${definition.version}`,
-        definition,
-      ]),
-    );
-
-    return (activations.data ?? [])
-      .filter((activation) => activation.status === 'published')
-      .flatMap((activation) => {
-        const definition = definitionByKeyVersion.get(
-          `${activation.definitionKey}@${activation.definitionVersion}`,
-        );
-        if (!definition) return [];
-        // Seeing that a template is activated never implies being able to
-        // write to it: activation metadata is readable by any active member.
-        if (!can(roles, writeCapabilityFor(definition.domain))) return [];
-        return [{ template: activation, definition }];
-      });
-  }, [activations.data, definitions.data, roles]);
+  const writable: WritableTemplate[] = useMemo(
+    () =>
+      resolveWritableTemplates(
+        definitions.data ?? [],
+        activations.data ?? [],
+        (domain) => can(roles, writeCapabilityFor(domain)),
+      ),
+    [activations.data, definitions.data, roles],
+  );
 
   if (isAuthLoading) {
     return <p aria-live="polite">Cargando carga de datos…</p>;
