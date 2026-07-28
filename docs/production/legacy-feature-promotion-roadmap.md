@@ -25,7 +25,30 @@ Producción expone actualmente:
 - administración de atletas y equipos;
 - invitación y consulta de miembros;
 - configuración básica de la organización;
-- una ruta de auditoría informativa, todavía sin consulta de eventos.
+- una ruta de auditoría informativa, todavía sin consulta de eventos;
+- el catálogo de formularios en `/admin/forms`, con publicación y retiro por
+  organización (Fase 1, desplegada el 2026-07-27).
+
+La Fase 1 entrega el contrato de datos, no la captura. `submit_form_response`
+y `formsRepository.submitResponse` existen y están probados, pero ninguna
+pantalla los invoca todavía: publicar una plantilla la activa para la
+organización y nada más. La carga de respuestas es la Fase 2.
+
+## Despliegue
+
+Los despliegues de este proyecto se bloquean antes de compilar si el autor
+del commit no es un miembro del equipo de Vercel. La cuenta de Vercel es
+`mati.cirillo@gmail.com`; commitear con otra identidad deja el despliegue en
+estado `BLOCKED`, tanto desde un push de GitHub como desde la CLI, porque la
+CLI reenvía la metadata de git local.
+
+Antes de trabajar, verificar:
+
+```powershell
+git config user.email
+```
+
+Debe ser un email registrado en la cuenta de Vercel.
 
 No se debe importar una página de `src/pages` directamente desde
 `ProductionApp`. Cada promoción debe crear un módulo productivo bajo
