@@ -26,7 +26,30 @@ mergeó ahí. `main` ahora sí refleja lo que corre en producción.
 
 Verificación al cierre: lint, typecheck, typecheck:edge y build en 0;
 Vitest 31 archivos / 206 tests; pgTAP 10 archivos / 315 aserciones;
-Playwright 19 tests. Las migraciones **todavía no se aplicaron a producción**.
+Playwright 19 tests.
+
+## Estado de producción
+
+Desplegada el 2026-07-28. Las dos migraciones se aplicaron al proyecto Supabase
+`AMS` (`dgwqfysptggofurenlze`) con `supabase db push`; esta vez el ledger remoto
+coincidía con el local y no hizo falta reparar nada. Antes de aplicar: 0
+respuestas, 1 activación, 1 jugador, 1 organización, así que el índice único no
+tenía duplicados posibles.
+
+El código se desplegó con `vercel --prod` desde `main`, ya con las Fases 1 y 2
+mergeadas, y quedó aliased a `ams-seven-vert.vercel.app`.
+
+Dos cosas que conviene saber para la próxima sesión:
+
+- **La Production Branch del proyecto Vercel sigue siendo
+  `feat/form-catalog-foundation`.** Ningún push de esta sesión disparó un
+  build, ni el de `main`. El despliegue salió por CLI. Hasta que ese campo
+  cambie a `main` en el panel, un push a esa rama vieja pisa producción con el
+  código de la Fase 1, y los pushes a `main` no despliegan nada.
+- Ni el plugin de Vercel ni su servidor MCP exponen herramientas para cambiar
+  esa configuración o para disparar un redeploy de un proyecto conectado a git:
+  todo lo que ofrecen es lectura, más un `deploy_to_vercel` que sube un árbol de
+  archivos. El camino agéntico para desplegar este proyecto es la CLI.
 
 ## Por qué el upsert y no un RPC de corrección
 
