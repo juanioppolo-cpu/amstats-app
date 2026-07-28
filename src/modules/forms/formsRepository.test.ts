@@ -87,6 +87,44 @@ describe('formsRepository reads', () => {
     expect(templates[0]?.id).toBe('activation-1');
   });
 
+  it('narrows a template read to one organization, template and instant', async () => {
+    const { client, from, eq } = selectClient({ data: [], error: null });
+
+    await createFormsRepository(client).listResponsesForTemplate(
+      'org-1',
+      'activation-1',
+      '2026-07-27T00:00:00.000Z',
+    );
+
+    expect(from).toHaveBeenCalledWith('form_responses');
+    expect(eq).toHaveBeenNthCalledWith(1, 'organization_id', 'org-1');
+    expect(eq).toHaveBeenNthCalledWith(
+      2,
+      'organization_form_template_id',
+      'activation-1',
+    );
+    expect(eq).toHaveBeenNthCalledWith(
+      3,
+      'recorded_at',
+      '2026-07-27T00:00:00.000Z',
+    );
+  });
+
+  it('wraps a template read failure in RepositoryError', async () => {
+    const { client } = selectClient({
+      data: null,
+      error: { code: '42501', message: 'denied' },
+    });
+
+    await expect(
+      createFormsRepository(client).listResponsesForTemplate(
+        'org-1',
+        'activation-1',
+        '2026-07-27T00:00:00.000Z',
+      ),
+    ).rejects.toBeInstanceOf(RepositoryError);
+  });
+
   it('wraps a malformed fields payload in RepositoryError', async () => {
     const { client } = selectClient({
       data: [{ ...definitionRow, fields: [{ key: 'mood' }] }],
@@ -152,6 +190,64 @@ describe('formsRepository writes', () => {
       response_recorded_at: '2026-07-26T06:00:00Z',
     });
     expect(response.id).toBe('response-1');
+  });
+
+  it('submits a batch through the RPC', async () => {
+    const rpc = vi.fn().mockResolvedValue({
+      data: [
+        {
+          id: 'response-1',
+          organization_id: 'org-1',
+          organization_form_template_id: 'activation-1',
+          domain: 'attendance',
+          definition_key: 'attendance.session',
+          definition_version: 1,
+          player_id: 'player-1',
+          submitted_by_user_id: 'user-1',
+          recorded_at: '2026-07-27T00:00:00.000Z',
+          answers: { status: 'present' },
+          created_at: '2026-07-27T06:00:00Z',
+          updated_at: '2026-07-27T06:00:00Z',
+        },
+      ],
+      error: null,
+    });
+
+    const responses = await createFormsRepository({
+      rpc,
+    } as never).submitResponseBatch({
+      organizationId: 'org-1',
+      organizationFormTemplateId: 'activation-1',
+      recordedAt: '2026-07-27T00:00:00.000Z',
+      entries: [{ playerId: 'player-1', answers: { status: 'present' } }],
+    });
+
+    expect(rpc).toHaveBeenCalledWith('submit_form_response_batch', {
+      target_organization_id: 'org-1',
+      target_organization_form_template_id: 'activation-1',
+      response_recorded_at: '2026-07-27T00:00:00.000Z',
+      response_entries: [
+        { player_id: 'player-1', answers: { status: 'present' } },
+      ],
+    });
+    expect(responses).toHaveLength(1);
+    expect(responses[0]?.playerId).toBe('player-1');
+  });
+
+  it('wraps a batch failure in RepositoryError', async () => {
+    const rpc = vi.fn().mockResolvedValue({
+      data: null,
+      error: { code: 'P0001', message: 'form write permission required' },
+    });
+
+    await expect(
+      createFormsRepository({ rpc } as never).submitResponseBatch({
+        organizationId: 'org-1',
+        organizationFormTemplateId: 'activation-1',
+        recordedAt: '2026-07-27T00:00:00.000Z',
+        entries: [{ playerId: 'player-1', answers: { status: 'present' } }],
+      }),
+    ).rejects.toBeInstanceOf(RepositoryError);
   });
 
   it('wraps a write failure in RepositoryError', async () => {

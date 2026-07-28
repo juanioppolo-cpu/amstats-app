@@ -32,6 +32,18 @@ export interface SubmitResponseInput {
   recordedAt: string;
 }
 
+export interface SubmitResponseBatchEntry {
+  playerId: string;
+  answers: Record<string, unknown>;
+}
+
+export interface SubmitResponseBatchInput {
+  organizationId: string;
+  organizationFormTemplateId: string;
+  recordedAt: string;
+  entries: SubmitResponseBatchEntry[];
+}
+
 export interface FormsRepository {
   listDefinitions(): Promise<FormTemplateDefinition[]>;
   listOrganizationTemplates(
@@ -47,9 +59,17 @@ export interface FormsRepository {
     definitionKey: string,
   ): Promise<OrganizationFormTemplate>;
   submitResponse(input: SubmitResponseInput): Promise<FormResponse>;
+  submitResponseBatch(
+    input: SubmitResponseBatchInput,
+  ): Promise<FormResponse[]>;
   listResponses(
     organizationId: string,
     domain: FormDomain,
+  ): Promise<FormResponse[]>;
+  listResponsesForTemplate(
+    organizationId: string,
+    organizationFormTemplateId: string,
+    recordedAt: string,
   ): Promise<FormResponse[]>;
 }
 
@@ -134,6 +154,26 @@ export function createFormsRepository(
       return mapOrThrow('submit form response', () => mapResponseRow(data));
     },
 
+    async submitResponseBatch(input) {
+      const { data, error } = await client.rpc('submit_form_response_batch', {
+        target_organization_id: input.organizationId,
+        target_organization_form_template_id: input.organizationFormTemplateId,
+        response_recorded_at: input.recordedAt,
+        response_entries: input.entries.map((entry) => ({
+          player_id: entry.playerId,
+          answers: entry.answers,
+        })) as never,
+      });
+
+      if (error) {
+        throw new RepositoryError('submit form response batch', error);
+      }
+
+      return mapOrThrow('submit form response batch', () =>
+        data.map(mapResponseRow),
+      );
+    },
+
     async listResponses(organizationId, domain) {
       const { data, error } = await client
         .from('form_responses')
@@ -147,6 +187,27 @@ export function createFormsRepository(
       }
 
       return mapOrThrow('list form responses', () => data.map(mapResponseRow));
+    },
+
+    async listResponsesForTemplate(
+      organizationId,
+      organizationFormTemplateId,
+      recordedAt,
+    ) {
+      const { data, error } = await client
+        .from('form_responses')
+        .select('*')
+        .eq('organization_id', organizationId)
+        .eq('organization_form_template_id', organizationFormTemplateId)
+        .eq('recorded_at', recordedAt);
+
+      if (error) {
+        throw new RepositoryError('list form responses for template', error);
+      }
+
+      return mapOrThrow('list form responses for template', () =>
+        data.map(mapResponseRow),
+      );
     },
   };
 }

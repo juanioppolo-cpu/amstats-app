@@ -62,7 +62,7 @@ export function parseFormFields(payload: unknown): FormFieldDefinition[] {
     throw new Error('form fields must be an array');
   }
 
-  return payload.map((entry) => {
+  const fields = payload.map((entry) => {
     if (typeof entry !== 'object' || entry === null) {
       throw new Error('form fields must be an array');
     }
@@ -124,6 +124,19 @@ export function parseFormFields(payload: unknown): FormFieldDefinition[] {
         throw new Error(`unsupported form field type: ${type}`);
     }
   });
+
+  // The entry runner renders one control per field. Two controls sharing a key
+  // would write a silently ambiguous answers object, so a duplicate is refused
+  // here as well as by the catalog's check constraint.
+  const seen = new Set<string>();
+  for (const field of fields) {
+    if (seen.has(field.key)) {
+      throw new Error(`duplicate form field key: ${field.key}`);
+    }
+    seen.add(field.key);
+  }
+
+  return fields;
 }
 
 export function mapDefinitionRow(row: DefinitionRow): FormTemplateDefinition {

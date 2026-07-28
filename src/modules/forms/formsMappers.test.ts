@@ -2,6 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { mapOrganizationTemplateRow, parseFormFields } from './formsMappers';
 
 describe('parseFormFields', () => {
+  it('rejects two fields sharing a key', () => {
+    expect(() =>
+      parseFormFields([
+        { key: 'rpe', label: 'RPE', type: 'scale', min: 1, max: 10, required: true },
+        { key: 'rpe', label: 'RPE otra vez', type: 'scale', min: 1, max: 10, required: true },
+      ]),
+    ).toThrow('duplicate form field key: rpe');
+  });
+
   it('parses every supported field type', () => {
     const fields = parseFormFields([
       { key: 'rpe', label: 'RPE', type: 'scale', min: 1, max: 10, required: true },
