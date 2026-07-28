@@ -25,8 +25,8 @@ mergeó ahí. `main` ahora sí refleja lo que corre en producción.
 - "Carga de datos" salió de la lista "Próximamente" del inicio.
 
 Verificación al cierre: lint, typecheck, typecheck:edge y build en 0;
-Vitest 31 archivos / 198 tests; pgTAP 10 archivos / 315 aserciones;
-Playwright 19 tests.
+Vitest 31 archivos / 206 tests; pgTAP 10 archivos / 315 aserciones;
+Playwright 19 tests. Las migraciones **todavía no se aplicaron a producción**.
 
 ## Por qué el upsert y no un RPC de corrección
 
