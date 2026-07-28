@@ -328,13 +328,14 @@ Guarded by `RequireCapability` with `forms.manage`, registered in
 `routePolicy.ts`, and linked from the production shell navigation under the
 same capability check used by the existing admin links.
 
-The page groups the global catalog by domain. Each definition shows its title,
-description, version, and the organization's current status, with an action to
-publish or retire. It reuses the existing shell and visual tokens; no legacy
-styles are imported.
+The page lists the global catalog. Each definition shows its title, domain,
+version, and the organization's current status, with an action to publish or
+retire. It reuses the existing shell and visual tokens; no legacy styles are
+imported.
 
-States: loading, empty catalog, load error, write error via `sonner` toast, and
-access denied through the route guard.
+States: loading, empty catalog, load error, write error as an inline
+`role="alert"` matching `MembersPage`, and access denied through the route
+guard.
 
 The production home's "Próximamente" list is left unchanged, because no
 end-user domain screen ships in this phase.
