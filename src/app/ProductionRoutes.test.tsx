@@ -117,6 +117,18 @@ describe('ProductionRoutes authorization wiring', () => {
       expectedHeading: 'Formularios',
     },
     {
+      path: '/data-entry',
+      capability: 'data-entry.access',
+      roles: ['analyst'] as OrganizationRole[],
+      expectedHeading: '403 Forbidden',
+    },
+    {
+      path: '/data-entry',
+      capability: 'data-entry.access',
+      roles: ['coach'] as OrganizationRole[],
+      expectedHeading: 'Formularios para completar',
+    },
+    {
       path: '/admin/members',
       capability: 'members.manage',
       roles: ['coach'] as OrganizationRole[],

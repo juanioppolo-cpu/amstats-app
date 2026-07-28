@@ -21,6 +21,9 @@ const expected: Record<Capability, readonly OrganizationRole[]> = {
   'roster.manage': ['owner', 'coach'],
   'audit.read': ['owner'],
   'forms.manage': ['owner'],
+  // Exactly the roles holding at least one domain write. Not analyst, which
+  // holds only reads. Not player: player-facing capture is phase 3.
+  'data-entry.access': ['owner', 'coach', 'medical', 'nutritionist'],
   'wellness.read': ['owner', 'coach', 'medical', 'nutritionist', 'analyst'],
   'wellness.write': ['owner'],
   'wellness.read-self': ['player'],

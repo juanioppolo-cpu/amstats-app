@@ -10,6 +10,7 @@ export type Capability =
   | 'roster.manage'
   | 'audit.read'
   | 'forms.manage'
+  | 'data-entry.access'
   | 'wellness.read'
   | 'wellness.write'
   | 'wellness.read-self'
@@ -28,6 +29,7 @@ export type Capability =
 const capabilitiesByRole: Readonly<Record<OrganizationRole, readonly Capability[]>> = {
   owner: [
     'organization.read',
+    'data-entry.access',
     'organization.update',
     'members.manage',
     'directory.read-limited',
@@ -48,6 +50,7 @@ const capabilitiesByRole: Readonly<Record<OrganizationRole, readonly Capability[
   ],
   coach: [
     'organization.read',
+    'data-entry.access',
     'directory.read-limited',
     'roster.read-all',
     'roster.manage',
@@ -59,6 +62,7 @@ const capabilitiesByRole: Readonly<Record<OrganizationRole, readonly Capability[
   ],
   medical: [
     'organization.read',
+    'data-entry.access',
     'directory.read-limited',
     'roster.read-all',
     'wellness.read',
@@ -68,6 +72,7 @@ const capabilitiesByRole: Readonly<Record<OrganizationRole, readonly Capability[
   ],
   nutritionist: [
     'organization.read',
+    'data-entry.access',
     'directory.read-limited',
     'roster.read-all',
     'wellness.read',
