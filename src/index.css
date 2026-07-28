@@ -1300,6 +1300,130 @@ body {
   font-size: 0.72rem;
 }
 
+/* Data entry: textareas share the field chrome, plus the pieces the generic
+   form runner and the attendance grid need. */
+.workspace-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 0.65rem;
+  outline: none;
+  background: rgba(2, 6, 23, 0.58);
+  color: #f8fafc;
+  font: inherit;
+  resize: vertical;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    background-color 160ms ease;
+}
+
+.workspace-field textarea:hover {
+  border-color: rgba(148, 163, 184, 0.32);
+}
+
+.workspace-field textarea:focus {
+  border-color: rgba(245, 158, 11, 0.75);
+  background: rgba(2, 6, 23, 0.82);
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.12);
+}
+
+.workspace-field__control {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.workspace-field__unit {
+  color: #94a3b8;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.workspace-field__checkbox {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: #cbd5e1;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.workspace-field__checkbox input {
+  width: auto;
+  min-height: 0;
+  accent-color: #f59e0b;
+}
+
+.workspace-scale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.workspace-scale legend {
+  margin-bottom: 0.45rem;
+  color: #cbd5e1;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.015em;
+}
+
+.workspace-scale__step,
+.workspace-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 40px;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 0.6rem;
+  background: rgba(2, 6, 23, 0.45);
+  color: #cbd5e1;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    color 160ms ease;
+}
+
+.workspace-scale__step:hover,
+.workspace-choice:hover {
+  border-color: rgba(148, 163, 184, 0.34);
+  color: #f8fafc;
+}
+
+.workspace-scale__step:has(input:checked),
+.workspace-choice:has(input:checked) {
+  border-color: rgba(245, 158, 11, 0.75);
+  background: rgba(245, 158, 11, 0.14);
+  color: #fbbf24;
+}
+
+.workspace-scale__step input,
+.workspace-choice input {
+  width: auto;
+  min-height: 0;
+  accent-color: #f59e0b;
+}
+
+.workspace-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .workspace-field__error {
   margin: 0;
   color: #fca5a5;

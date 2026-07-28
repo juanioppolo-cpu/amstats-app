@@ -22,6 +22,7 @@ import { LoginPage } from '@/modules/auth/LoginPage';
 import { MembershipPendingPage } from '@/modules/auth/MembershipPendingPage';
 import { useAuth } from '@/modules/auth/useAuth';
 import { can } from '@/modules/authorization/capabilities';
+import { AttendanceEntryPage } from '@/modules/dataEntry/AttendanceEntryPage';
 import { DataEntryHubPage } from '@/modules/dataEntry/DataEntryHubPage';
 import { FormsAdminPage } from '@/modules/forms/FormsAdminPage';
 import { MembersPage } from '@/modules/organizations/MembersPage';
@@ -207,6 +208,18 @@ export function ProductionRoutes() {
               }
             >
               <Route path="/data-entry" element={<DataEntryHubPage />} />
+            </Route>
+            <Route
+              element={
+                <RequireCapability
+                  capability={routePolicy['/data-entry/attendance']}
+                />
+              }
+            >
+              <Route
+                path="/data-entry/attendance"
+                element={<AttendanceEntryPage />}
+              />
             </Route>
             <Route
               element={
