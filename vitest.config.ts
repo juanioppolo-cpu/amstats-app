@@ -19,5 +19,10 @@ export default defineConfig({
     restoreMocks: true,
     // Bound jsdom fan-out to avoid CPU oversubscription and CI timeout flakes.
     maxWorkers: 4,
+    // A `*ByRole(..., { name })` evaluation computes accessible names across the
+    // tree and costs seconds on a slow jsdom host. With four workers competing,
+    // the 5000 ms default cut tests off mid-wait. See `asyncUtilTimeout` in
+    // `src/test/setup.ts`, which is deliberately lower than this.
+    testTimeout: 30_000,
   },
 });
