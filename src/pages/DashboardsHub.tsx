@@ -11,8 +11,8 @@ import {
   ShieldPlus,
   Scale,
   UserCircle,
-  Crosshair,
   ScanLine,
+  FileSpreadsheet,
   Lock,
   BarChart2,
 } from 'lucide-react';
@@ -27,7 +27,6 @@ interface DashCard {
   color: string;
 }
 
-// 2 Main Primary Cards (GPS & FORCE PLATE) followed by departmental dashboards
 const DASH_CARDS: DashCard[] = [
   {
     id: 'gps-dashboard',
@@ -46,6 +45,24 @@ const DASH_CARDS: DashCard[] = [
     route: '/dashboards/force-plate',
     module: 'physical',
     color: '#22C55E',
+  },
+  {
+    id: 'game-sequences',
+    title: 'Secuencias de Juego',
+    category: 'ANÁLISIS TÁCTICO',
+    icon: FileSpreadsheet,
+    route: '/dashboards/secuencias',
+    module: 'video-tagging',
+    color: '#38BDF8',
+  },
+  {
+    id: 'video-analysis',
+    title: 'Análisis de Video',
+    category: 'ANÁLISIS VÍDEO',
+    icon: ScanLine,
+    route: '/video-tagging',
+    module: 'video-tagging',
+    color: '#E879F9',
   },
   {
     id: 'wellness',
@@ -82,24 +99,6 @@ const DASH_CARDS: DashCard[] = [
     route: '/dashboards/player',
     module: 'manager',
     color: '#38BDF8',
-  },
-  {
-    id: 'match-stats',
-    title: 'Estadísticas de Partido',
-    category: 'ANÁLISIS DE PARTIDO',
-    icon: Crosshair,
-    route: '/video-tagging',
-    module: 'video-tagging',
-    color: '#E879F9',
-  },
-  {
-    id: 'video-analysis',
-    title: 'Análisis de Video',
-    category: 'ANÁLISIS VÍDEO',
-    icon: ScanLine,
-    route: '/video-tagging',
-    module: 'video-tagging',
-    color: '#E879F9',
   },
 ];
 
