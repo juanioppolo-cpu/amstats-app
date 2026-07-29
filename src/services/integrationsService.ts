@@ -1,4 +1,4 @@
-import { apiClient } from '@/api/client';
+import { apiClient } from '@/legacy/api/client';
 import { integrationsBackend } from './integrationsBackendAdapter';
 import type {
   CatapultCredentials,
