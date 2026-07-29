@@ -4,6 +4,7 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { supabase, isSupabaseConfigured } from '@/legacy/lib/supabaseClient';
 import { DEFAULT_MOCK_DASHBOARDS } from '@/components/dashboards/mockDashboards';
 import type { CustomDashboard } from '@/components/dashboards/customTypes';
+import { useDashboardsHubData } from '@/hooks/useDashboardsHubData';
 import {
   Cpu,
   Activity,
@@ -105,29 +106,8 @@ const DASH_CARDS: DashCard[] = [
 export function DashboardsHub() {
   const navigate = useNavigate();
   const { canViewModule } = usePermissions();
-  const [customDashboards, setCustomDashboards] = useState<CustomDashboard[]>([]);
-
-  useEffect(() => {
-    const loadCustomDbs = async () => {
-      if (!isSupabaseConfigured) {
-        const stored = localStorage.getItem('mock_dashboards');
-        const list: CustomDashboard[] = stored ? JSON.parse(stored) : DEFAULT_MOCK_DASHBOARDS;
-        setCustomDashboards(list.filter(d => d.is_active && d.is_published));
-      } else {
-        try {
-          const { data } = await supabase
-            .from('dashboards')
-            .select('*')
-            .eq('is_active', true)
-            .eq('is_published', true);
-          if (data) setCustomDashboards(data);
-        } catch (e) {
-          console.error(e);
-        }
-      }
-    };
-    loadCustomDbs();
-  }, []);
+  const { data: customDashboardsData } = useDashboardsHubData();
+  const customDashboards = customDashboardsData || [];
 
   const accessible = DASH_CARDS.filter(c => canViewModule(c.module));
   const locked     = DASH_CARDS.filter(c => !canViewModule(c.module));

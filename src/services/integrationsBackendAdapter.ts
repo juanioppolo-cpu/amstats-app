@@ -12,6 +12,8 @@
  * - Audit logging
  */
 
+import { syncQueueService } from './syncQueueService';
+
 export type ConnectionStatus =
   | 'Desconectado'
   | 'Verificando'
@@ -115,6 +117,12 @@ class IntegrationsBackendAdapter {
   private saveState(): void {
     try {
       localStorage.setItem(STORAGE_STATE_KEY, JSON.stringify(this.state));
+      // Queue offline mutation reconciliation for Supabase PostgreSQL
+      syncQueueService.enqueue('integrations_credentials', 'upsert', {
+        id: 'global_integrations_config',
+        state: this.state,
+        updated_at: new Date().toISOString()
+      });
     } catch (e) {
       console.error('Error saving integration state:', e);
     }

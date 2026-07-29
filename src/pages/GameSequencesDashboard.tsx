@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Match, GameSequence } from '@/components/video-tagging/types';
+import { useGameSequencesData } from '@/hooks/useGameSequencesData';
 
 const BUCKETS = [
   { name: '0-30s', color: '#34d399', test: (s: number) => s <= 30 },
@@ -41,51 +42,10 @@ export default function GameSequencesDashboard() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { activeDivision } = useOutletContext<any>();
 
-  const [matches, setMatches] = useState<Match[]>([]);
-  const [sequences, setSequences] = useState<GameSequence[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  // Active filter params
-  const activeMatchIdParam = searchParams.get('matchId') || '';
-  const activeRivalParam = searchParams.get('rival') || '';
-  const activeRondaParam = searchParams.get('ronda') || '';
-
-  const loadData = async () => {
-    setLoading(true);
-
-    if (!isSupabaseConfigured) {
-      // Offline LocalStorage loader
-      const storedMatches = localStorage.getItem('mock_matches');
-      const storedSeqs = localStorage.getItem('mock_game_sequences');
-
-      const matchesList: Match[] = storedMatches ? JSON.parse(storedMatches) : [];
-      const seqsList: GameSequence[] = storedSeqs ? JSON.parse(storedSeqs) : [];
-
-      setMatches(matchesList);
-      setSequences(seqsList);
-    } else {
-      // Supabase loader
-      try {
-        const { data: mList } = await supabase.from('matches').select('*').order('date', { ascending: false });
-        const { data: sList } = await supabase.from('game_sequences').select('*');
-        if (mList) setMatches(mList);
-        if (sList) setSequences(sList);
-      } catch (err) {
-        console.error(err);
-      }
-    }
-    setLoading(false);
-  };
-
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  // Filter matches matching activeDivision
-  const divisionMatches = useMemo(() => {
-    const teamId = activeDivision === 'Plantel Superior' ? '22222222-1111-1111-1111-111111111111' : '33333333-1111-1111-1111-111111111111';
-    return matches.filter(m => m.team_id === teamId);
-  }, [matches, activeDivision]);
+  const { data, isLoading: loading, invalidate: reloadData } = useGameSequencesData(activeDivision || 'Plantel Superior');
+  const divisionMatches = data?.matches || [];
+  const matches = data?.allMatches || [];
+  const sequences = data?.sequences || [];
 
   // Seeding mockup data triggers
   const handleSeedMockData = () => {
@@ -128,7 +88,7 @@ export default function GameSequencesDashboard() {
       localStorage.setItem('mock_matches', JSON.stringify([...matches, ...mockMatches]));
       localStorage.setItem('mock_game_sequences', JSON.stringify([...sequences, ...mockSeqs]));
       toast.success('Se han cargado partidos de prueba (Ida y Vuelta).');
-      loadData();
+      reloadData();
       setSearchParams({ matchId: 'match-mock-4', rival: 'San Cirano', ronda: 'Vuelta' });
     } else {
       toast.info('Para Supabase, por favor subí el archivo de prueba desde la pestaña Importar.');

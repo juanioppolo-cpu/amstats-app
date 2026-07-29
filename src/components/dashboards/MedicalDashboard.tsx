@@ -27,6 +27,7 @@ import {
   CheckCircle
 } from 'lucide-react';
 import { AthleteAvatar } from '@/components/shared/AthleteAvatar';
+import { medicalService } from '@/services/medicalService';
 import { toast } from 'sonner';
 
 // Import the React Web body highlighter library
@@ -625,11 +626,40 @@ export function MedicalDashboard() {
         gap: '1rem',
         borderRadius: '12px'
       }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', borderBottom: '1px solid rgba(255,255,255,0.06)', paddingBottom: '0.65rem' }}>
-          <Filter size={16} style={{ color: '#f59e0b' }} />
-          <span style={{ fontSize: '0.85rem', fontWeight: 800, color: '#fff', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-            Filtros de Análisis Clínico
-          </span>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: '1px solid rgba(255,255,255,0.06)', paddingBottom: '0.65rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <Filter size={16} style={{ color: '#f59e0b' }} />
+            <span style={{ fontSize: '0.85rem', fontWeight: 800, color: '#fff', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+              Filtros de Análisis Clínico
+            </span>
+          </div>
+
+          <button
+            onClick={() => {
+              const name = prompt('Nombre del Atleta:');
+              if (!name) return;
+              const type = prompt('Tipo / Diagnóstico de Lesión (ej. Esguince de Tobillo Grado II):') || 'Lesión Muscular';
+              const bodyPart = prompt('Zona Corporal (ej. Tobillo, Isquiotibiales, Rodilla):') || 'Muscular';
+              
+              medicalService.registerInjury({
+                athleteId: selectedPlayerId !== 'all' ? selectedPlayerId : `ath-${Date.now()}`,
+                athleteName: name,
+                injuryType: type,
+                bodyPart: bodyPart,
+                side: 'Derecha',
+                severity: 3,
+                status: 'Tratamiento',
+                diagnosisDate: new Date().toISOString().split('T')[0],
+                expectedReturnDate: new Date(Date.now() + 14 * 86400000).toISOString().split('T')[0],
+                doctorNotes: 'Registrado desde el Panel Médico BI',
+                rtpStage: 1,
+              });
+            }}
+            className="btn-primary"
+            style={{ fontSize: '12px', padding: '0.4rem 0.85rem', backgroundColor: '#ef4444', borderColor: '#ef4444', display: 'flex', alignItems: 'center', gap: '0.35rem' }}
+          >
+            <ShieldAlert size={14} /> Registrar Lesión en Base de Datos
+          </button>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1.25rem', alignItems: 'flex-end' }}>

@@ -118,7 +118,7 @@ export function PlayerDashboard() {
             type: 'wellness',
             title: 'Subjetivo Wellness',
             summary: `Sueño: ${r.values.sleepHours}h | Fatiga: ${r.values.sleepQuality}/5 | Dolores: ${r.values.soreness}/10`,
-            notes: r.values.notes,
+            notes: r.values.notes || r.values.custom_notes_extra,
             badgeColor: '#10b981',
             rawValues: r.values
           });
