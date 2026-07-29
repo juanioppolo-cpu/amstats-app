@@ -501,76 +501,79 @@ function TacticalAITrends({ matches, sequences }: TacticalAITrendsProps) {
       const winMatches = matches.filter(m => m.resultado === 'Ganado');
       const lossMatches = matches.filter(m => m.resultado === 'Perdido');
 
-      const winSeqs = sequences.filter(s => winMatches.some(m => m.id === s.match_id));
-      const lossSeqs = sequences.filter(s => lossMatches.some(m => m.id === s.match_id));
+      const winMatchIds = new Set(winMatches.map(m => m.id));
+      const lossMatchIds = new Set(lossMatches.map(m => m.id));
 
-      const winAvg = winSeqs.length > 0 ? Math.round(winSeqs.reduce((acc, s) => acc + s.duration_seconds, 0) / winSeqs.length) : 0;
-      const lossAvg = lossSeqs.length > 0 ? Math.round(lossSeqs.reduce((acc, s) => acc + s.duration_seconds, 0) / lossSeqs.length) : 0;
+      const winSeqs = sequences.filter(s => winMatchIds.has(s.match_id));
+      const lossSeqs = sequences.filter(s => lossMatchIds.has(s.match_id));
+
+      // BIP calculations
+      const winBipTotalSec = winSeqs.reduce((acc, s) => acc + s.duration_seconds, 0);
+      const lossBipTotalSec = lossSeqs.reduce((acc, s) => acc + s.duration_seconds, 0);
+
+      const winBipAvgPerMatchSec = winMatches.length > 0 ? Math.round(winBipTotalSec / winMatches.length) : 0;
+      const lossBipAvgPerMatchSec = lossMatches.length > 0 ? Math.round(lossBipTotalSec / lossMatches.length) : 0;
+
+      const winSeqAvgSec = winSeqs.length > 0 ? Math.round(winBipTotalSec / winSeqs.length) : 0;
+      const lossSeqAvgSec = lossSeqs.length > 0 ? Math.round(lossBipTotalSec / lossSeqs.length) : 0;
+
+      // Long sequences count (>45s and >90s)
+      const winLong45 = winSeqs.filter(s => s.duration_seconds > 45).length;
+      const lossLong45 = lossSeqs.filter(s => s.duration_seconds > 45).length;
+
+      const winLong90 = winSeqs.filter(s => s.duration_seconds > 90).length;
+      const lossLong90 = lossSeqs.filter(s => s.duration_seconds > 90).length;
+
+      const formatTime = (secs: number) => {
+        const m = Math.floor(secs / 60);
+        const s = secs % 60;
+        return `${m}m ${s}s`;
+      };
 
       const newInsights: string[] = [];
 
-      // Pattern 1: Long sequences correlation (>= 3 sequences > 90s)
-      const matchLongSeqStats = matches.map(m => {
-        const matchSeqs = sequences.filter(s => s.match_id === m.id);
-        const longCount = matchSeqs.filter(s => s.duration_seconds > 90).length;
-        return { matchId: m.id, opponent: m.opponent, resultado: m.resultado, longCount };
-      });
+      // Stat 1: Ball in Play comparison
+      if (winMatches.length > 0 || lossMatches.length > 0) {
+        const diffBipPct = lossBipAvgPerMatchSec > 0
+          ? Math.round(((winBipAvgPerMatchSec - lossBipAvgPerMatchSec) / lossBipAvgPerMatchSec) * 100)
+          : 100;
 
-      const matchesWith3PlusLongSeqs = matchLongSeqStats.filter(m => m.longCount >= 3);
-      if (matchesWith3PlusLongSeqs.length > 0) {
-        const winsWith3Plus = matchesWith3PlusLongSeqs.filter(m => m.resultado === 'Ganado').length;
-        const winRate = Math.round((winsWith3Plus / matchesWith3PlusLongSeqs.length) * 100);
-        
-        if (winRate >= 66) {
-          newInsights.push(`🔥 Factor de definición: El ${winRate}% de los partidos donde logramos 3 o más secuencias de +90s terminaron en victoria (ej. ${matchesWith3PlusLongSeqs.filter(m => m.resultado === 'Ganado').map(m => m.opponent).slice(0, 2).join(', ')}). Sostener posesiones extensas fatiga decisivamente al rival.`);
-        } else if (winRate <= 33) {
-          newInsights.push(`⚠️ Ineficiencia en fases largas: El ${100 - winRate}% de los partidos con 3 o más secuencias de +90s terminaron en derrota. Esto indica que el equipo fatiga su ataque sin lograr quebrar la línea defensiva, regalando posesiones cansados.`);
-        } else {
-          newInsights.push(`ℹ️ Posesiones extensas: Se registraron fases de más de 90 segundos en ${matchesWith3PlusLongSeqs.length} partidos, con efectividad equilibrada (${winRate}% ganados).`);
-        }
-      } else {
-        const totalLongSeqs = sequences.filter(s => s.duration_seconds > 90).length;
-        if (totalLongSeqs > 0) {
-          const winLongCount = winSeqs.filter(s => s.duration_seconds > 90).length;
-          const lossLongCount = lossSeqs.filter(s => s.duration_seconds > 90).length;
-          newInsights.push(`📊 Posesiones límite: Se registraron ${totalLongSeqs} secuencias largas (+90s) esta temporada. ${winLongCount} ocurrieron en victorias y ${lossLongCount} en derrotas.`);
-        }
+        newInsights.push(
+          `🏆 Pelota Viva (BIP): En partidos ganados promediamos ${formatTime(winBipAvgPerMatchSec)} de tiempo BIP por encuentro, mientras que en derrotas fue de ${formatTime(lossBipAvgPerMatchSec)} (${diffBipPct >= 0 ? `+${diffBipPct}%` : `${diffBipPct}%`} de tiempo efectivo de juego).`
+        );
       }
 
-      // Pattern 2: Average duration comparison
-      if (winAvg > 0 && lossAvg > 0) {
-        if (winAvg > lossAvg * 1.08) {
-          newInsights.push(`⚡ Posesión controlada: En partidos ganados, el promedio por secuencia fue de ${winAvg}s, un ${Math.round(((winAvg - lossAvg) / lossAvg) * 100)}% superior al de derrotas (${lossAvg}s). El control de pelota favorece nuestro resultado.`);
-        } else if (lossAvg > winAvg * 1.08) {
-          newInsights.push(`⚠️ Alerta de juego lento: Las secuencias en partidos perdidos son más largas en promedio (${lossAvg}s vs ${winAvg}s en ganados). Esto suele sugerir falta de profundidad en el ataque y posesiones improductivas.`);
-        } else {
-          newInsights.push(`🎯 Estabilidad temporal: El promedio de duración por fase se mantiene consistente tanto en victorias (${winAvg}s) como en derrotas (${lossAvg}s).`);
-        }
+      // Stat 2: Sequence duration comparison
+      if (winSeqs.length > 0 || lossSeqs.length > 0) {
+        const diffSeqPct = lossSeqAvgSec > 0
+          ? Math.round(((winSeqAvgSec - lossSeqAvgSec) / lossSeqAvgSec) * 100)
+          : 100;
+
+        newInsights.push(
+          `⏱️ Duración de Secuencias: En victorias, cada secuencia promedió ${winSeqAvgSec}s (posesiones largas y controladas), mientras que en derrotas las fases cayeron a un promedio de ${lossSeqAvgSec}s (${diffSeqPct >= 0 ? `+${diffSeqPct}%` : `${diffSeqPct}%`} de retención).`
+        );
       }
 
-      // Pattern 3: Short sequences (0-30s) ratio
-      if (winSeqs.length > 0 && lossSeqs.length > 0) {
-        const winShortPct = Math.round((winSeqs.filter(s => s.duration_seconds <= 30).length / winSeqs.length) * 100);
-        const lossShortPct = Math.round((lossSeqs.filter(s => s.duration_seconds <= 30).length / lossSeqs.length) * 100);
-        if (winShortPct > lossShortPct + 5) {
-          newInsights.push(`⚡ Transiciones rápidas: En partidos ganados, las secuencias cortas (0-30s) representan el ${winShortPct}% de las fases (vs ${lossShortPct}% en derrotas), indicando contragolpes letales y rápidos.`);
-        }
-      }
+      // Stat 3: Long Sequences (>45s and >90s)
+      const totalLong90 = winLong90 + lossLong90;
+      const winLong90Rate = totalLong90 > 0 ? Math.round((winLong90 / totalLong90) * 100) : 0;
 
-      // Dynamic AI Recommendation
-      let rec = 'Continuar monitoreando las secuencias de juego para refinar el patrón táctico.';
-      if (winAvg > lossAvg * 1.05) {
-        rec = 'Asegurar la conservación y control del balón. Desgastar al rival con fases largas de más de 45 segundos es estadísticamente el catalizador clave de nuestras victorias.';
-      } else if (lossAvg > winAvg * 1.05) {
-        rec = 'Acelerar el plan de juego: evitar fases lentas y estáticas. Trabajar en pases de liberación rápida en los primeros 30 segundos, donde el equipo registra su mayor tasa de efectividad.';
-      } else {
-        rec = 'Mantener la adaptabilidad táctica: alternar posesiones estructuradas con transiciones veloces según el bloque defensivo del oponente.';
-      }
+      newInsights.push(
+        `🔥 Fases de Alta Duración (>45s): Registramos ${winLong45} secuencias de +45s en victorias (promedio ${(winLong45 / (winMatches.length || 1)).toFixed(1)} por partido) vs. ${lossLong45} en derrotas. Las secuencias críticas (+90s) tuvieron un ${winLong90Rate}% de correlación con victoria.`
+      );
+
+      // Dynamic AI Recommendation (Statistical Synthesis)
+      const targetBipSec = Math.round(winBipAvgPerMatchSec * 0.95);
+      const targetLongSeqs = Math.max(3, Math.ceil(winLong45 / (winMatches.length || 1)));
+
+      const rec = winBipAvgPerMatchSec > lossBipAvgPerMatchSec
+        ? `Muestreo estadístico (${winMatches.length}G / ${lossMatches.length}P): En victorias mantenemos un promedio de ${formatTime(winBipAvgPerMatchSec)} de Ball in Play y ${winSeqAvgSec}s por secuencia con fases de +45s. En derrotas, el BIP cae a ${formatTime(lossBipAvgPerMatchSec)} con fases de apenas ${lossSeqAvgSec}s. Recomendación: Forzar posesiones continuas por encima de los ${formatTime(targetBipSec)} de BIP total y buscar un mínimo de ${targetLongSeqs} secuencias largas (+45s) por partido para agotar al bloque defensivo rival.`
+        : `Muestreo estadístico: Las secuencias en derrotas superan la retención productiva. Recomendación: Trabajar en pases de liberación rápida en los primeros 30 segundos de juego activo.`;
 
       setInsights(newInsights);
       setRecommendation(rec);
       setAnalyzing(false);
-    }, 800);
+    }, 600);
   };
 
   useEffect(() => {
