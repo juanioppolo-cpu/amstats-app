@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import {
   Search, Star, Cpu, Activity, Database, Check, RefreshCw, X, Filter,
-  Sparkles, Terminal, Info, ChevronDown, ChevronUp
+  Terminal, ChevronDown, ChevronUp
 } from 'lucide-react';
 import { metricsCatalogService } from '@/services/metricsCatalogService';
 import type { MetricDefinition, ProviderType } from '@/services/metricsCatalogService';
@@ -27,8 +27,8 @@ export function MetricExplorerModal({ isOpen, onClose, onSelectMetric }: MetricE
   const [showDiagnostics, setShowDiagnostics] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  // Pagination for UI rendering (starts at page 1, user can load more or scroll without limiting catalog size)
-  const [displayLimit, setDisplayLimit] = useState(50);
+  // Unlimited display limit so all metrics are scrollable without truncation
+  const [displayLimit, setDisplayLimit] = useState(1000);
 
   const providers = useMemo(() => metricsCatalogService.getProviders(), []);
   const categories = useMemo(() => metricsCatalogService.getCategories(), []);
@@ -67,7 +67,6 @@ export function MetricExplorerModal({ isOpen, onClose, onSelectMetric }: MetricE
     return list;
   }, [searchQuery, selectedProvider, selectedCategory, selectedDevice, selectedUnit, activeTab, diagnostics]);
 
-  // Displayed slice for performance, with "Cargar más" / auto-scroll
   const displayedMetrics = useMemo(() => {
     return allFilteredMetrics.slice(0, displayLimit);
   }, [allFilteredMetrics, displayLimit]);
@@ -150,7 +149,8 @@ export function MetricExplorerModal({ isOpen, onClose, onSelectMetric }: MetricE
       <div style={{
         width: '100%',
         maxWidth: '960px',
-        maxHeight: '90vh',
+        height: '85vh',
+        maxHeight: '85vh',
         backgroundColor: '#151B2D',
         border: '1px solid #2D3852',
         borderRadius: '12px',
@@ -167,6 +167,7 @@ export function MetricExplorerModal({ isOpen, onClose, onSelectMetric }: MetricE
           justifyContent: 'space-between',
           alignItems: 'center',
           backgroundColor: '#1C2438',
+          flexShrink: 0,
         }}>
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
@@ -206,7 +207,7 @@ export function MetricExplorerModal({ isOpen, onClose, onSelectMetric }: MetricE
         </div>
 
         {/* Development Diagnostics Drawer Toggle */}
-        <div style={{ backgroundColor: '#121827', borderBottom: '1px solid #2D3852', padding: '0.5rem 1.5rem' }}>
+        <div style={{ backgroundColor: '#121827', borderBottom: '1px solid #2D3852', padding: '0.5rem 1.5rem', flexShrink: 0 }}>
           <button
             onClick={() => setShowDiagnostics(!showDiagnostics)}
             className="btn-ghost"
@@ -230,6 +231,8 @@ export function MetricExplorerModal({ isOpen, onClose, onSelectMetric }: MetricE
               display: 'flex',
               flexDirection: 'column',
               gap: '0.3rem',
+              maxHeight: '140px',
+              overflowY: 'auto',
             }}>
               <div>• Campos recibidos de Catapult: <strong style={{ color: '#F8FAFC' }}>{diagnostics.fieldsReceived}</strong></div>
               <div>• Campos numéricos detectados: <strong style={{ color: '#22C55E' }}>{diagnostics.numericFieldsDetected}</strong></div>
@@ -261,6 +264,7 @@ export function MetricExplorerModal({ isOpen, onClose, onSelectMetric }: MetricE
           display: 'flex',
           flexDirection: 'column',
           gap: '0.75rem',
+          flexShrink: 0,
         }}>
           {/* Search Box & Tabs */}
           <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', flexWrap: 'wrap' }}>
@@ -270,10 +274,7 @@ export function MetricExplorerModal({ isOpen, onClose, onSelectMetric }: MetricE
                 type="text"
                 placeholder="Buscar métrica entre las 146+ registradas (ej. HSR, Vmax, Player Load, Decelerations)..."
                 value={searchQuery}
-                onChange={e => {
-                  setSearchQuery(e.target.value);
-                  setDisplayLimit(50);
-                }}
+                onChange={e => setSearchQuery(e.target.value)}
                 style={{
                   width: '100%',
                   paddingLeft: '36px',
@@ -333,7 +334,7 @@ export function MetricExplorerModal({ isOpen, onClose, onSelectMetric }: MetricE
 
             <select
               value={selectedProvider}
-              onChange={e => { setSelectedProvider(e.target.value as any); setDisplayLimit(50); }}
+              onChange={e => setSelectedProvider(e.target.value as any)}
               style={{ fontSize: '12px', padding: '0.3rem 0.6rem', backgroundColor: '#151B2D', color: '#F8FAFC', border: '1px solid #2D3852', borderRadius: '6px' }}
             >
               <option value="all">Todos los Proveedores</option>
@@ -344,7 +345,7 @@ export function MetricExplorerModal({ isOpen, onClose, onSelectMetric }: MetricE
 
             <select
               value={selectedCategory}
-              onChange={e => { setSelectedCategory(e.target.value); setDisplayLimit(50); }}
+              onChange={e => setSelectedCategory(e.target.value)}
               style={{ fontSize: '12px', padding: '0.3rem 0.6rem', backgroundColor: '#151B2D', color: '#F8FAFC', border: '1px solid #2D3852', borderRadius: '6px' }}
             >
               <option value="all">Todas las Categorías</option>
@@ -355,7 +356,7 @@ export function MetricExplorerModal({ isOpen, onClose, onSelectMetric }: MetricE
 
             <select
               value={selectedUnit}
-              onChange={e => { setSelectedUnit(e.target.value); setDisplayLimit(50); }}
+              onChange={e => setSelectedUnit(e.target.value)}
               style={{ fontSize: '12px', padding: '0.3rem 0.6rem', backgroundColor: '#151B2D', color: '#F8FAFC', border: '1px solid #2D3852', borderRadius: '6px' }}
             >
               <option value="all">Todas las Unidades</option>
@@ -366,7 +367,7 @@ export function MetricExplorerModal({ isOpen, onClose, onSelectMetric }: MetricE
 
             <select
               value={selectedDevice}
-              onChange={e => { setSelectedDevice(e.target.value); setDisplayLimit(50); }}
+              onChange={e => setSelectedDevice(e.target.value)}
               style={{ fontSize: '12px', padding: '0.3rem 0.6rem', backgroundColor: '#151B2D', color: '#F8FAFC', border: '1px solid #2D3852', borderRadius: '6px' }}
             >
               <option value="all">Todos los Dispositivos</option>
@@ -377,96 +378,92 @@ export function MetricExplorerModal({ isOpen, onClose, onSelectMetric }: MetricE
           </div>
         </div>
 
-        {/* Scrollable Results List (No fixed limit on catalog size) */}
-        <div style={{ flex: 1, overflowY: 'auto', padding: '1rem 1.5rem', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+        {/* Fully Scrollable Results Area */}
+        <div style={{
+          flex: 1,
+          overflowY: 'auto',
+          padding: '1rem 1.5rem',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '0.65rem',
+          minHeight: '300px',
+        }}>
           {displayedMetrics.length > 0 ? (
-            <>
-              {displayedMetrics.map(metric => (
-                <div
-                  key={metric.internalId}
-                  onClick={() => onSelectMetric(metric)}
-                  style={{
-                    backgroundColor: '#1C2438',
-                    border: '1px solid #2D3852',
-                    borderRadius: '8px',
-                    padding: '0.85rem 1rem',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    cursor: 'pointer',
-                    transition: 'background-color 150ms ease, border-color 150ms ease',
-                  }}
-                  onMouseEnter={e => {
-                    e.currentTarget.style.backgroundColor = '#27324A';
-                    e.currentTarget.style.borderColor = '#38BDF8';
-                  }}
-                  onMouseLeave={e => {
-                    e.currentTarget.style.backgroundColor = '#1C2438';
-                    e.currentTarget.style.borderColor = '#2D3852';
-                  }}
-                >
-                  <div style={{ flex: 1, paddingRight: '1rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.3rem' }}>
-                      {getProviderBadge(metric.provider)}
-                      <span style={{ fontSize: '11px', color: '#A8B3C7', backgroundColor: 'rgba(255,255,255,0.03)', padding: '0.15rem 0.4rem', borderRadius: '4px', border: '1px solid #2D3852' }}>
-                        {metric.category}
+            displayedMetrics.map(metric => (
+              <div
+                key={metric.internalId}
+                onClick={() => onSelectMetric(metric)}
+                style={{
+                  backgroundColor: '#1C2438',
+                  border: '1px solid #2D3852',
+                  borderRadius: '8px',
+                  padding: '0.85rem 1rem',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  cursor: 'pointer',
+                  transition: 'background-color 150ms ease, border-color 150ms ease',
+                  flexShrink: 0,
+                }}
+                onMouseEnter={e => {
+                  e.currentTarget.style.backgroundColor = '#27324A';
+                  e.currentTarget.style.borderColor = '#38BDF8';
+                }}
+                onMouseLeave={e => {
+                  e.currentTarget.style.backgroundColor = '#1C2438';
+                  e.currentTarget.style.borderColor = '#2D3852';
+                }}
+              >
+                <div style={{ flex: 1, paddingRight: '1rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.3rem' }}>
+                    {getProviderBadge(metric.provider)}
+                    <span style={{ fontSize: '11px', color: '#A8B3C7', backgroundColor: 'rgba(255,255,255,0.03)', padding: '0.15rem 0.4rem', borderRadius: '4px', border: '1px solid #2D3852' }}>
+                      {metric.category}
+                    </span>
+                    {metric.subcategory && (
+                      <span style={{ fontSize: '11px', color: '#73809B' }}>
+                        • {metric.subcategory}
                       </span>
-                      {metric.subcategory && (
-                        <span style={{ fontSize: '11px', color: '#73809B' }}>
-                          • {metric.subcategory}
-                        </span>
-                      )}
-                    </div>
-
-                    <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: '#F8FAFC' }}>
-                      {metric.spanishDisplayName}
-                    </h4>
-
-                    <span style={{ fontSize: '12px', color: '#73809B', marginTop: '0.15rem', display: 'block' }}>
-                      Clave externa: <code style={{ color: '#A8B3C7' }}>{metric.externalKey}</code> | {metric.description}
-                    </span>
+                    )}
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-                    <span style={{
-                      fontSize: '13px', fontWeight: 600, color: '#38BDF8',
-                      backgroundColor: 'rgba(56, 189, 248, 0.08)', padding: '0.3rem 0.6rem', borderRadius: '6px'
-                    }}>
-                      {metric.unit}
-                    </span>
+                  <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: '#F8FAFC' }}>
+                    {metric.spanishDisplayName}
+                  </h4>
 
-                    <button
-                      onClick={e => handleToggleFavorite(e, metric.internalId)}
-                      className="btn-ghost"
-                      style={{ padding: '0.4rem', color: metric.isFavorite ? '#F59E0B' : '#73809B' }}
-                      title="Marcar como favorita"
-                    >
-                      <Star size={18} fill={metric.isFavorite ? '#F59E0B' : 'none'} />
-                    </button>
-
-                    <button
-                      onClick={() => onSelectMetric(metric)}
-                      className="btn-primary"
-                      style={{ fontSize: '12px', padding: '0.4rem 0.75rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}
-                    >
-                      <Check size={14} strokeWidth={2} />
-                      Seleccionar
-                    </button>
-                  </div>
+                  <span style={{ fontSize: '12px', color: '#73809B', marginTop: '0.15rem', display: 'block' }}>
+                    Clave externa: <code style={{ color: '#A8B3C7' }}>{metric.externalKey}</code> | {metric.description}
+                  </span>
                 </div>
-              ))}
 
-              {/* Load More Button if remaining */}
-              {allFilteredMetrics.length > displayedMetrics.length && (
-                <button
-                  onClick={() => setDisplayLimit(prev => prev + 50)}
-                  className="btn-secondary"
-                  style={{ width: '100%', marginTop: '0.5rem', padding: '0.6rem', color: '#38BDF8', borderColor: '#38BDF8' }}
-                >
-                  Cargar más métricas ({allFilteredMetrics.length - displayedMetrics.length} restantes)
-                </button>
-              )}
-            </>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+                  <span style={{
+                    fontSize: '13px', fontWeight: 600, color: '#38BDF8',
+                    backgroundColor: 'rgba(56, 189, 248, 0.08)', padding: '0.3rem 0.6rem', borderRadius: '6px'
+                  }}>
+                    {metric.unit}
+                  </span>
+
+                  <button
+                    onClick={e => handleToggleFavorite(e, metric.internalId)}
+                    className="btn-ghost"
+                    style={{ padding: '0.4rem', color: metric.isFavorite ? '#F59E0B' : '#73809B' }}
+                    title="Marcar como favorita"
+                  >
+                    <Star size={18} fill={metric.isFavorite ? '#F59E0B' : 'none'} />
+                  </button>
+
+                  <button
+                    onClick={() => onSelectMetric(metric)}
+                    className="btn-primary"
+                    style={{ fontSize: '12px', padding: '0.4rem 0.75rem', display: 'flex', alignItems: 'center', gap: '0.25rem' }}
+                  >
+                    <Check size={14} strokeWidth={2} />
+                    Seleccionar
+                  </button>
+                </div>
+              </div>
+            ))
           ) : (
             <div style={{ padding: '3rem 1rem', textAlign: 'center', color: '#73809B' }}>
               No se encontraron métricas con los filtros seleccionados.
