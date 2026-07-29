@@ -45,8 +45,10 @@ export default function GameSequencesDashboard() {
   const [sequences, setSequences] = useState<GameSequence[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Active filter rival
+  // Active filter params
+  const activeMatchIdParam = searchParams.get('matchId') || '';
   const activeRivalParam = searchParams.get('rival') || '';
+  const activeRondaParam = searchParams.get('ronda') || '';
 
   const loadData = async () => {
     setLoading(true);
@@ -93,11 +95,12 @@ export default function GameSequencesDashboard() {
     const mockMatches: Match[] = [
       { id: 'match-mock-1', organization_id: orgId, team_id: teamId, opponent: 'San Cirano', date: '2026-07-04', competition: 'Torneo Local', ronda: 'Ida', resultado: 'Perdido', youtube_video_url: '', youtube_video_id: '' },
       { id: 'match-mock-2', organization_id: orgId, team_id: teamId, opponent: 'Olivos', date: '2026-07-07', competition: 'Torneo Local', ronda: 'Ida', resultado: 'Ganado', youtube_video_url: '', youtube_video_id: '' },
-      { id: 'match-mock-3', organization_id: orgId, team_id: teamId, opponent: 'Belgrano Athletic', date: '2026-07-11', competition: 'Torneo Local', ronda: 'Ida', resultado: 'Ganado', youtube_video_url: '', youtube_video_id: '' }
+      { id: 'match-mock-3', organization_id: orgId, team_id: teamId, opponent: 'Belgrano Athletic', date: '2026-07-11', competition: 'Torneo Local', ronda: 'Ida', resultado: 'Ganado', youtube_video_url: '', youtube_video_id: '' },
+      { id: 'match-mock-4', organization_id: orgId, team_id: teamId, opponent: 'San Cirano', date: '2026-07-25', competition: 'Torneo Local', ronda: 'Vuelta', resultado: 'Ganado', youtube_video_url: '', youtube_video_id: '' }
     ];
 
     const mockSeqs: GameSequence[] = [];
-    // San Cirano sequences
+    // San Cirano Ida sequences
     const ciranoDurations = [25, 42, 65, 12, 58, 82, 31, 98, 14, 47, 52, 110, 28, 41, 60];
     ciranoDurations.forEach((d, idx) => {
       mockSeqs.push({ id: `seq-mock-1-${idx}`, match_id: 'match-mock-1', seq_number: idx + 1, duration_seconds: d });
@@ -115,22 +118,41 @@ export default function GameSequencesDashboard() {
       mockSeqs.push({ id: `seq-mock-3-${idx}`, match_id: 'match-mock-3', seq_number: idx + 1, duration_seconds: d });
     });
 
+    // San Cirano Vuelta sequences
+    const ciranoVueltaDurations = [45, 62, 28, 77, 33, 50, 95, 21, 38];
+    ciranoVueltaDurations.forEach((d, idx) => {
+      mockSeqs.push({ id: `seq-mock-4-${idx}`, match_id: 'match-mock-4', seq_number: idx + 1, duration_seconds: d });
+    });
+
     if (!isSupabaseConfigured) {
       localStorage.setItem('mock_matches', JSON.stringify([...matches, ...mockMatches]));
       localStorage.setItem('mock_game_sequences', JSON.stringify([...sequences, ...mockSeqs]));
-      toast.success('Se han cargado 3 partidos de prueba con 55 secuencias.');
+      toast.success('Se han cargado partidos de prueba (Ida y Vuelta).');
       loadData();
-      setSearchParams({ rival: 'Olivos' });
+      setSearchParams({ matchId: 'match-mock-4', rival: 'San Cirano', ronda: 'Vuelta' });
     } else {
       toast.info('Para Supabase, por favor subí el archivo de prueba desde la pestaña Importar.');
     }
   };
 
-  // Determine active match
+  // Determine active match with exact ID & Ronda support
   const selectedMatch = useMemo(() => {
+    if (activeMatchIdParam) {
+      const found = divisionMatches.find(m => m.id === activeMatchIdParam);
+      if (found) return found;
+    }
     if (!activeRivalParam || activeRivalParam === 'todos') return null;
+
+    if (activeRondaParam) {
+      const foundByRonda = divisionMatches.find(
+        m => m.opponent.toLowerCase() === activeRivalParam.toLowerCase() &&
+             m.ronda?.toLowerCase() === activeRondaParam.toLowerCase()
+      );
+      if (foundByRonda) return foundByRonda;
+    }
+
     return divisionMatches.find(m => m.opponent.toLowerCase() === activeRivalParam.toLowerCase()) || null;
-  }, [divisionMatches, activeRivalParam]);
+  }, [divisionMatches, activeMatchIdParam, activeRivalParam, activeRondaParam]);
 
   // Selected sequences
   const selectedSequences = useMemo(() => {
@@ -289,7 +311,7 @@ export default function GameSequencesDashboard() {
               return (
                 <button
                   key={m.id}
-                  onClick={() => setSearchParams({ rival: m.opponent })}
+                  onClick={() => setSearchParams({ matchId: m.id, rival: m.opponent, ronda: m.ronda || 'Ida' })}
                   style={{
                     fontSize: '0.75rem', padding: '0.35rem 0.85rem', borderRadius: '8px', cursor: 'pointer',
                     backgroundColor: isSel ? 'rgba(245,158,11,0.2)' : 'rgba(255,255,255,0.01)',
