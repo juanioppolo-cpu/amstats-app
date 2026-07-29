@@ -32,6 +32,7 @@ const CustomDashboardView = lazy(() => import('@/pages/CustomDashboardView'));
 const Home           = lazy(() => import('@/pages/Home'));
 const GameSequencesDashboard = lazy(() => import('@/pages/GameSequencesDashboard'));
 const IntegrationsPage = lazy(() => import('@/pages/IntegrationsPage'));
+const DashboardSingleView  = lazy(() => import('@/pages/DashboardSingleView'));
 
 import { seedMockForms } from '@/components/forms/mockTemplates';
 import { seedMockDashboards } from '@/components/dashboards/mockDashboards';
@@ -63,6 +64,7 @@ function App() {
               <Route path="dashboards/player" element={<PlayerDashboard />} />
               <Route path="dashboards/secuencias" element={<GameSequencesDashboard />} />
               <Route path="dashboards/custom/:dashboardId" element={<CustomDashboardView />} />
+              <Route path="dashboards/:slug" element={<DashboardSingleView />} />
 
               {/* Game Sequences Redirects */}
               <Route path="secuencias" element={<Navigate to="/dashboards/secuencias" replace />} />

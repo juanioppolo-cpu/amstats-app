@@ -1,24 +1,20 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate } from 'react-router-dom';
 import { usePermissions } from '@/hooks/usePermissions';
 import { supabase, isSupabaseConfigured } from '@/legacy/lib/supabaseClient';
 import { DEFAULT_MOCK_DASHBOARDS } from '@/components/dashboards/mockDashboards';
 import type { CustomDashboard } from '@/components/dashboards/customTypes';
-import { dashboardService } from '@/services/dashboardService';
-import type { AMStatsDashboard } from '@/services/dashboardService';
-import { DynamicDashboardViewer } from '@/components/dashboards/DynamicDashboardViewer';
 import {
-  LayoutGrid,
-  UserCircle,
+  Cpu,
+  Activity,
   Gauge,
   ShieldPlus,
   Scale,
-  TrendingUp,
+  UserCircle,
   Crosshair,
   ScanLine,
   Lock,
   BarChart2,
-  SlidersHorizontal,
 } from 'lucide-react';
 
 interface DashCard {
@@ -31,24 +27,25 @@ interface DashCard {
   color: string;
 }
 
+// 2 Main Primary Cards (GPS & FORCE PLATE) followed by departmental dashboards
 const DASH_CARDS: DashCard[] = [
   {
-    id: 'team-overview',
-    title: 'Resumen del Equipo',
-    category: 'PLANTEL & ASISTENCIA',
-    icon: LayoutGrid,
-    route: '/dashboards/manager',
-    module: 'manager',
+    id: 'gps-dashboard',
+    title: 'GPS',
+    category: 'RENDIMIENTO CAMPO',
+    icon: Cpu,
+    route: '/dashboards/gps',
+    module: 'physical',
     color: '#38BDF8',
   },
   {
-    id: 'player',
-    title: 'Dashboard del Jugador',
-    category: 'PERFIL INDIVIDUAL',
-    icon: UserCircle,
-    route: '/dashboards/player',
-    module: 'manager',
-    color: '#38BDF8',
+    id: 'force-plate-dashboard',
+    title: 'FORCE PLATE',
+    category: 'EVALUACIÓN DE FUERZA',
+    icon: Activity,
+    route: '/dashboards/force-plate',
+    module: 'physical',
+    color: '#22C55E',
   },
   {
     id: 'wellness',
@@ -78,13 +75,13 @@ const DASH_CARDS: DashCard[] = [
     color: '#22C55E',
   },
   {
-    id: 'physical',
-    title: 'Fuerza & Cargas Físicas',
-    category: 'PREPARACIÓN FÍSICA',
-    icon: TrendingUp,
-    route: '/dashboards/physical',
-    module: 'physical',
-    color: '#A78BFA',
+    id: 'player',
+    title: 'Dashboard del Jugador',
+    category: 'PERFIL INDIVIDUAL',
+    icon: UserCircle,
+    route: '/dashboards/player',
+    module: 'manager',
+    color: '#38BDF8',
   },
   {
     id: 'match-stats',
@@ -104,28 +101,14 @@ const DASH_CARDS: DashCard[] = [
     module: 'video-tagging',
     color: '#E879F9',
   },
-  {
-    id: 'game-sequences',
-    title: 'Secuencias de Juego',
-    category: 'ANÁLISIS TÁCTICO',
-    icon: Gauge,
-    route: '/dashboards/secuencias',
-    module: 'video-tagging',
-    color: '#38BDF8',
-  },
 ];
 
 export function DashboardsHub() {
   const navigate = useNavigate();
   const { canViewModule } = usePermissions();
   const [customDashboards, setCustomDashboards] = useState<CustomDashboard[]>([]);
-  const [biDashboards, setBiDashboards] = useState<AMStatsDashboard[]>([]);
-  const [selectedBiDashId, setSelectedBiDashId] = useState<string>('dash_exec_bi');
 
   useEffect(() => {
-    const dbs = dashboardService.getDashboards();
-    setBiDashboards(dbs);
-
     const loadCustomDbs = async () => {
       if (!isSupabaseConfigured) {
         const stored = localStorage.getItem('mock_dashboards');
@@ -147,59 +130,19 @@ export function DashboardsHub() {
     loadCustomDbs();
   }, []);
 
-  const activeBiDashboard = biDashboards.find(d => d.id === selectedBiDashId) || biDashboards[0];
-
   const accessible = DASH_CARDS.filter(c => canViewModule(c.module));
   const locked     = DASH_CARDS.filter(c => !canViewModule(c.module));
 
   return (
-    <div style={{ maxWidth: '1280px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+    <div style={{ maxWidth: '1280px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
 
-      {/* BI Dynamic Dashboard Section with "Editar Dashboard" */}
-      {activeBiDashboard && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          {/* Dashboard Selector Tabs */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
-            <span className="text-label" style={{ color: '#D97706', fontSize: '11px' }}>
-              TABLEROS BI ACTIVOS:
-            </span>
-            {biDashboards.map(db => (
-              <button
-                key={db.id}
-                onClick={() => setSelectedBiDashId(db.id)}
-                style={{
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  padding: '0.4rem 0.85rem',
-                  borderRadius: '6px',
-                  border: selectedBiDashId === db.id ? '1px solid #D97706' : '1px solid #2D3852',
-                  backgroundColor: selectedBiDashId === db.id ? '#27324A' : '#1C2438',
-                  color: selectedBiDashId === db.id ? '#F8FAFC' : '#A8B3C7',
-                  cursor: 'pointer',
-                }}
-              >
-                {db.name}
-              </button>
-            ))}
-          </div>
-
-          <DynamicDashboardViewer
-            dashboard={activeBiDashboard}
-            onDashboardUpdated={updated => {
-              const refreshed = dashboardService.getDashboards();
-              setBiDashboards(refreshed);
-            }}
-          />
-        </div>
-      )}
-
-      {/* Header for Module Navigation */}
-      <div style={{ marginTop: '1rem' }}>
-        <h2 className="text-h2" style={{ margin: '0 0 0.5rem 0' }}>
-          Módulos y Tableros Especializados
-        </h2>
-        <span className="text-caption" style={{ color: '#73809B' }}>
-          Acceso rápido a tableros por departamento operativo.
+      {/* Page Title */}
+      <div>
+        <h1 className="text-h1" style={{ margin: 0 }}>
+          Dashboards BI
+        </h1>
+        <span className="text-secondary" style={{ color: '#A8B3C7', marginTop: '0.25rem', display: 'block' }}>
+          Seleccioná un módulo para acceder a su tablero de métricas y configuración.
         </span>
       </div>
 
@@ -209,7 +152,7 @@ export function DashboardsHub() {
           display: 'grid',
           gridTemplateColumns: 'repeat(2, 1fr)',
           gap: '1rem',
-          marginBottom: locked.length > 0 ? '2rem' : 0,
+          marginBottom: locked.length > 0 ? '1.5rem' : 0,
         }} className="responsive-two-column-grid">
           {accessible.map(card => {
             const Icon = card.icon;
@@ -267,7 +210,7 @@ export function DashboardsHub() {
 
       {/* Locked Technical Panel Cards - 2 Cards Per Line */}
       {locked.length > 0 && (
-        <div style={{ marginTop: '1rem' }}>
+        <div style={{ marginTop: '0.5rem' }}>
           <span className="text-label" style={{ marginBottom: '0.75rem', display: 'block', color: '#73809B' }}>
             Módulos restringidos por rol
           </span>
