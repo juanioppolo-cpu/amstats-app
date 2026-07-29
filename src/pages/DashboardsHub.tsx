@@ -4,6 +4,9 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { supabase, isSupabaseConfigured } from '@/legacy/lib/supabaseClient';
 import { DEFAULT_MOCK_DASHBOARDS } from '@/components/dashboards/mockDashboards';
 import type { CustomDashboard } from '@/components/dashboards/customTypes';
+import { dashboardService } from '@/services/dashboardService';
+import type { AMStatsDashboard } from '@/services/dashboardService';
+import { DynamicDashboardViewer } from '@/components/dashboards/DynamicDashboardViewer';
 import {
   LayoutGrid,
   UserCircle,
@@ -15,6 +18,7 @@ import {
   ScanLine,
   Lock,
   BarChart2,
+  SlidersHorizontal,
 } from 'lucide-react';
 
 interface DashCard {
@@ -115,8 +119,13 @@ export function DashboardsHub() {
   const navigate = useNavigate();
   const { canViewModule } = usePermissions();
   const [customDashboards, setCustomDashboards] = useState<CustomDashboard[]>([]);
+  const [biDashboards, setBiDashboards] = useState<AMStatsDashboard[]>([]);
+  const [selectedBiDashId, setSelectedBiDashId] = useState<string>('dash_exec_bi');
 
   useEffect(() => {
+    const dbs = dashboardService.getDashboards();
+    setBiDashboards(dbs);
+
     const loadCustomDbs = async () => {
       if (!isSupabaseConfigured) {
         const stored = localStorage.getItem('mock_dashboards');
@@ -138,17 +147,60 @@ export function DashboardsHub() {
     loadCustomDbs();
   }, []);
 
+  const activeBiDashboard = biDashboards.find(d => d.id === selectedBiDashId) || biDashboards[0];
+
   const accessible = DASH_CARDS.filter(c => canViewModule(c.module));
   const locked     = DASH_CARDS.filter(c => !canViewModule(c.module));
 
   return (
-    <div style={{ maxWidth: '1280px', margin: '0 auto' }}>
+    <div style={{ maxWidth: '1280px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '2rem' }}>
 
-      {/* Header */}
-      <div style={{ marginBottom: '1.5rem' }}>
-        <h1 className="text-h1" style={{ margin: 0 }}>
-          Dashboards
-        </h1>
+      {/* BI Dynamic Dashboard Section with "Editar Dashboard" */}
+      {activeBiDashboard && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          {/* Dashboard Selector Tabs */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap' }}>
+            <span className="text-label" style={{ color: '#D97706', fontSize: '11px' }}>
+              TABLEROS BI ACTIVOS:
+            </span>
+            {biDashboards.map(db => (
+              <button
+                key={db.id}
+                onClick={() => setSelectedBiDashId(db.id)}
+                style={{
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  padding: '0.4rem 0.85rem',
+                  borderRadius: '6px',
+                  border: selectedBiDashId === db.id ? '1px solid #D97706' : '1px solid #2D3852',
+                  backgroundColor: selectedBiDashId === db.id ? '#27324A' : '#1C2438',
+                  color: selectedBiDashId === db.id ? '#F8FAFC' : '#A8B3C7',
+                  cursor: 'pointer',
+                }}
+              >
+                {db.name}
+              </button>
+            ))}
+          </div>
+
+          <DynamicDashboardViewer
+            dashboard={activeBiDashboard}
+            onDashboardUpdated={updated => {
+              const refreshed = dashboardService.getDashboards();
+              setBiDashboards(refreshed);
+            }}
+          />
+        </div>
+      )}
+
+      {/* Header for Module Navigation */}
+      <div style={{ marginTop: '1rem' }}>
+        <h2 className="text-h2" style={{ margin: '0 0 0.5rem 0' }}>
+          Módulos y Tableros Especializados
+        </h2>
+        <span className="text-caption" style={{ color: '#73809B' }}>
+          Acceso rápido a tableros por departamento operativo.
+        </span>
       </div>
 
       {/* Accessible Technical Panel Cards - 2 Cards Per Line */}
@@ -270,9 +322,9 @@ export function DashboardsHub() {
 
       {/* Custom Dashboards Section - 2 Cards Per Line */}
       {customDashboards.length > 0 && (
-        <div style={{ marginTop: '2.5rem' }}>
+        <div style={{ marginTop: '1rem' }}>
           <span className="text-label" style={{ marginBottom: '0.75rem', display: 'block', color: '#D97706' }}>
-            Tableros personalizados (Dashboard builder)
+            Tableros personalizados adicionales
           </span>
           <div style={{
             display: 'grid',

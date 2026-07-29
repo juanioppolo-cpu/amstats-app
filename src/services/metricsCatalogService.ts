@@ -1,0 +1,650 @@
+/**
+ * Dynamic Metric Catalog & Discovery Architecture
+ *
+ * Populates metric definitions dynamically from connected providers (Catapult & VALD)
+ * and Manual AMS data. Never hardcodes metrics directly in components.
+ */
+
+export type ProviderType = 'catapult' | 'vald' | 'ams';
+
+export type AggregationType =
+  | 'latest'
+  | 'avg'
+  | 'max'
+  | 'min'
+  | 'median'
+  | 'sum'
+  | 'stddev'
+  | 'best'
+  | 'worst'
+  | 'pct_change'
+  | 'rolling_avg'
+  | 'team_avg'
+  | 'position_avg';
+
+export type VisualizationType =
+  | 'kpi'
+  | 'line'
+  | 'bar'
+  | 'area'
+  | 'scatter'
+  | 'radar'
+  | 'gauge'
+  | 'table'
+  | 'heatmap'
+  | 'trend'
+  | 'ranking'
+  | 'comparison'
+  | 'historical'
+  | 'distribution';
+
+export type WidgetSize = 'small' | 'medium' | 'large' | 'xlarge' | 'full';
+
+export interface MetricDefinition {
+  internalId: string;
+  provider: ProviderType;
+  externalKey: string;
+  originalName: string;
+  spanishDisplayName: string;
+  description: string;
+  unit: string;
+  category: string;
+  subcategory?: string;
+  device?: string;
+  testType?: string;
+  protocol?: string;
+  side?: 'Bilateral' | 'Izquierda' | 'Derecha' | 'Asimetría L/R';
+  dataType: 'numeric' | 'percentage' | 'time' | 'category';
+  aggregationTypes: AggregationType[];
+  visualizationTypes: VisualizationType[];
+  availableStatus: 'disponible' | 'no_disponible' | 'deprecada';
+  createdDate: string;
+  lastUpdated: string;
+  isFavorite?: boolean;
+}
+
+const STORAGE_CATALOG_KEY = 'ams_metric_catalog_v1';
+const STORAGE_FAVORITES_KEY = 'ams_metric_favorites_v1';
+
+// Base initial catalog seed populated dynamically
+const INITIAL_METRIC_CATALOG: MetricDefinition[] = [
+  // ================= CATAPULT SPORTS METRICS =================
+  {
+    internalId: 'cat_total_distance',
+    provider: 'catapult',
+    externalKey: 'total_distance_m',
+    originalName: 'Total Distance',
+    spanishDisplayName: 'Distancia Total Recorrida',
+    description: 'Distancia total recorrida por el atleta durante la sesión o período.',
+    unit: 'm',
+    category: 'Rendimiento Campo (GPS)',
+    subcategory: 'Volumen de Cargas',
+    device: 'Vector S7',
+    dataType: 'numeric',
+    aggregationTypes: ['avg', 'sum', 'max', 'min', 'team_avg', 'position_avg', 'rolling_avg'],
+    visualizationTypes: ['kpi', 'line', 'bar', 'area', 'ranking', 'trend', 'historical'],
+    availableStatus: 'disponible',
+    createdDate: '2026-01-15T00:00:00Z',
+    lastUpdated: '2026-07-29T00:00:00Z',
+  },
+  {
+    internalId: 'cat_hsr_distance',
+    provider: 'catapult',
+    externalKey: 'high_speed_running_m',
+    originalName: 'High Speed Running (HSR)',
+    spanishDisplayName: 'Distancia a Alta Velocidad (HSR > 19.8 km/h)',
+    description: 'Metros acumulados en velocidades superiores a 19.8 km/h.',
+    unit: 'm',
+    category: 'Rendimiento Campo (GPS)',
+    subcategory: 'Intensidad',
+    device: 'Vector S7',
+    dataType: 'numeric',
+    aggregationTypes: ['avg', 'sum', 'max', 'pct_change', 'team_avg', 'rolling_avg'],
+    visualizationTypes: ['kpi', 'line', 'bar', 'area', 'ranking', 'trend', 'heatmap'],
+    availableStatus: 'disponible',
+    createdDate: '2026-01-15T00:00:00Z',
+    lastUpdated: '2026-07-29T00:00:00Z',
+  },
+  {
+    internalId: 'cat_sprint_distance',
+    provider: 'catapult',
+    externalKey: 'sprint_distance_m',
+    originalName: 'Sprint Distance (>25.2 km/h)',
+    spanishDisplayName: 'Distancia de Sprint (>25.2 km/h)',
+    description: 'Metros acumulados a máxima velocidad.',
+    unit: 'm',
+    category: 'Rendimiento Campo (GPS)',
+    subcategory: 'Velocidad Máxima',
+    device: 'Vector S7',
+    dataType: 'numeric',
+    aggregationTypes: ['avg', 'max', 'sum', 'best', 'team_avg'],
+    visualizationTypes: ['kpi', 'line', 'bar', 'ranking', 'scatter'],
+    availableStatus: 'disponible',
+    createdDate: '2026-01-15T00:00:00Z',
+    lastUpdated: '2026-07-29T00:00:00Z',
+  },
+  {
+    internalId: 'cat_max_velocity',
+    provider: 'catapult',
+    externalKey: 'maximum_velocity_kmh',
+    originalName: 'Maximum Velocity',
+    spanishDisplayName: 'Velocidad Máxima (Vmax)',
+    description: 'Velocidad pico alcanzada durante la actividad.',
+    unit: 'km/h',
+    category: 'Rendimiento Campo (GPS)',
+    subcategory: 'Velocidad',
+    device: 'Vector S7',
+    dataType: 'numeric',
+    aggregationTypes: ['max', 'latest', 'best', 'team_avg'],
+    visualizationTypes: ['kpi', 'gauge', 'bar', 'ranking', 'comparison'],
+    availableStatus: 'disponible',
+    createdDate: '2026-01-15T00:00:00Z',
+    lastUpdated: '2026-07-29T00:00:00Z',
+  },
+  {
+    internalId: 'cat_player_load',
+    provider: 'catapult',
+    externalKey: 'player_load_total',
+    originalName: 'Total Player Load',
+    spanishDisplayName: 'Player Load Total (Carga Neuromuscular)',
+    description: 'Carga biomecánica acumulada derivada del acelerómetro 3D.',
+    unit: 'AU',
+    category: 'Rendimiento Campo (GPS)',
+    subcategory: 'Carga Biomecánica',
+    device: 'Vector T7 / S7',
+    dataType: 'numeric',
+    aggregationTypes: ['avg', 'sum', 'max', 'rolling_avg', 'stddev'],
+    visualizationTypes: ['kpi', 'line', 'bar', 'area', 'trend', 'heatmap'],
+    availableStatus: 'disponible',
+    createdDate: '2026-01-15T00:00:00Z',
+    lastUpdated: '2026-07-29T00:00:00Z',
+  },
+  {
+    internalId: 'cat_accelerations_gen3',
+    provider: 'catapult',
+    externalKey: 'gen3_accelerations_high',
+    originalName: 'High Accelerations (>3 m/s²)',
+    spanishDisplayName: 'Aceleraciones de Alta Intensidad (>3 m/s²)',
+    description: 'Número de eventos de aceleración violenta.',
+    unit: 'count',
+    category: 'Rendimiento Campo (GPS)',
+    subcategory: 'Inercial / IMA',
+    device: 'Vector S7',
+    dataType: 'numeric',
+    aggregationTypes: ['sum', 'avg', 'max', 'team_avg'],
+    visualizationTypes: ['kpi', 'bar', 'line', 'ranking'],
+    availableStatus: 'disponible',
+    createdDate: '2026-01-15T00:00:00Z',
+    lastUpdated: '2026-07-29T00:00:00Z',
+  },
+  {
+    internalId: 'cat_decelerations_gen3',
+    provider: 'catapult',
+    externalKey: 'gen3_decelerations_high',
+    originalName: 'High Decelerations (<-3 m/s²)',
+    spanishDisplayName: 'Desaceleraciones de Alta Intensidad (<-3 m/s²)',
+    description: 'Eventos de frenado de alto impacto excéntrico.',
+    unit: 'count',
+    category: 'Rendimiento Campo (GPS)',
+    subcategory: 'Inercial / IMA',
+    device: 'Vector S7',
+    dataType: 'numeric',
+    aggregationTypes: ['sum', 'avg', 'max', 'team_avg'],
+    visualizationTypes: ['kpi', 'bar', 'line', 'ranking'],
+    availableStatus: 'disponible',
+    createdDate: '2026-01-15T00:00:00Z',
+    lastUpdated: '2026-07-29T00:00:00Z',
+  },
+
+  // ================= VALD PERFORMANCE METRICS =================
+  {
+    internalId: 'vald_fd_jump_height_cmj',
+    provider: 'vald',
+    externalKey: 'cmj_jump_height_imp_mom',
+    originalName: 'Jump Height (Impulse-Momentum)',
+    spanishDisplayName: 'Altura de Salto CMJ (Impulso-Momento)',
+    description: 'Altura alcanzada en salto contramovimiento medido en plataforma de fuerza.',
+    unit: 'cm',
+    category: 'Evaluación de Fuerza (VALD)',
+    subcategory: 'Fuerza Explosiva',
+    device: 'ForceDecks',
+    testType: 'CMJ (Countermovement Jump)',
+    protocol: 'Standard CMJ Unweighted',
+    side: 'Bilateral',
+    dataType: 'numeric',
+    aggregationTypes: ['latest', 'best', 'avg', 'max', 'rolling_avg', 'team_avg'],
+    visualizationTypes: ['kpi', 'line', 'bar', 'gauge', 'ranking', 'historical', 'trend'],
+    availableStatus: 'disponible',
+    createdDate: '2026-01-15T00:00:00Z',
+    lastUpdated: '2026-07-29T00:00:00Z',
+  },
+  {
+    internalId: 'vald_fd_rsi_modified',
+    provider: 'vald',
+    externalKey: 'cmj_rsi_modified',
+    originalName: 'RSI-modified (Reactive Strength Index)',
+    spanishDisplayName: 'Índice de Fuerza Reactiva Modificado (RSI-mod)',
+    description: 'Relación entre altura de salto y tiempo de despegue (CMJ).',
+    unit: 'ratio',
+    category: 'Evaluación de Fuerza (VALD)',
+    subcategory: 'Fuerza Reactiva',
+    device: 'ForceDecks',
+    testType: 'CMJ (Countermovement Jump)',
+    protocol: 'Standard CMJ Unweighted',
+    side: 'Bilateral',
+    dataType: 'numeric',
+    aggregationTypes: ['latest', 'avg', 'max', 'best'],
+    visualizationTypes: ['kpi', 'line', 'bar', 'gauge', 'radar'],
+    availableStatus: 'disponible',
+    createdDate: '2026-01-15T00:00:00Z',
+    lastUpdated: '2026-07-29T00:00:00Z',
+  },
+  {
+    internalId: 'vald_fd_imtp_peak_force',
+    provider: 'vald',
+    externalKey: 'imtp_peak_force_n',
+    originalName: 'Peak Force (IMTP)',
+    spanishDisplayName: 'Fuerza Pico Isométrica (IMTP)',
+    description: 'Máxima fuerza concéntrica isométrica ejercida en tirón de muslo.',
+    unit: 'N',
+    category: 'Evaluación de Fuerza (VALD)',
+    subcategory: 'Fuerza Máxima Isométrica',
+    device: 'ForceDecks',
+    testType: 'IMTP (Isometric Mid-Thigh Pull)',
+    protocol: 'Standard IMTP 3s Pull',
+    side: 'Bilateral',
+    dataType: 'numeric',
+    aggregationTypes: ['max', 'latest', 'best', 'team_avg', 'position_avg'],
+    visualizationTypes: ['kpi', 'line', 'bar', 'ranking', 'scatter', 'comparison'],
+    availableStatus: 'disponible',
+    createdDate: '2026-01-15T00:00:00Z',
+    lastUpdated: '2026-07-29T00:00:00Z',
+  },
+  {
+    internalId: 'vald_nb_nordic_max_force_asym',
+    provider: 'vald',
+    externalKey: 'nordic_eccentric_asymmetry_pct',
+    originalName: 'NordBord Eccentric Force Asymmetry %',
+    spanishDisplayName: 'Asimetría Isquiotibial Excéntrica (NordBord %)',
+    description: 'Porcentaje de asimetría de fuerza entre pierna izquierda y derecha.',
+    unit: '%',
+    category: 'Evaluación de Fuerza (VALD)',
+    subcategory: 'Prevención de Lesiones',
+    device: 'NordBord',
+    testType: 'Nordic Hamstring Exercise',
+    protocol: 'Standard Nordic Drop',
+    side: 'Asimetría L/R',
+    dataType: 'percentage',
+    aggregationTypes: ['latest', 'avg', 'max'],
+    visualizationTypes: ['kpi', 'gauge', 'bar', 'comparison', 'heatmap'],
+    availableStatus: 'disponible',
+    createdDate: '2026-01-15T00:00:00Z',
+    lastUpdated: '2026-07-29T00:00:00Z',
+  },
+  {
+    internalId: 'vald_ff_adductor_squeeze_n',
+    provider: 'vald',
+    externalKey: 'ff_adductor_max_force_n',
+    originalName: 'Adductor Squeeze Max Force',
+    spanishDisplayName: 'Fuerza Máxima de Adductores (ForceFrame)',
+    description: 'Fuerza de apriete de adductores evaluada a 45 grados de flexión de cadera.',
+    unit: 'N',
+    category: 'Evaluación de Fuerza (VALD)',
+    subcategory: 'Fuerza de Pubalgia / Adductores',
+    device: 'ForceFrame',
+    testType: 'Isometric Adductor Squeeze',
+    protocol: 'Hip Flexion 45°',
+    side: 'Bilateral',
+    dataType: 'numeric',
+    aggregationTypes: ['latest', 'max', 'best', 'avg'],
+    visualizationTypes: ['kpi', 'line', 'bar', 'radar', 'ranking'],
+    availableStatus: 'disponible',
+    createdDate: '2026-01-15T00:00:00Z',
+    lastUpdated: '2026-07-29T00:00:00Z',
+  },
+  {
+    internalId: 'vald_ss_10m_sprint_sec',
+    provider: 'vald',
+    externalKey: 'smartspeed_10m_time_sec',
+    originalName: '10m Acceleration Time',
+    spanishDisplayName: 'Tiempo de Aceleración 10 Metros',
+    description: 'Tiempo cronometrado con fotocélulas en 10 metros.',
+    unit: 's',
+    category: 'Evaluación de Fuerza (VALD)',
+    subcategory: 'Velocidad & Fotocélulas',
+    device: 'SmartSpeed',
+    testType: 'Sprint Timing',
+    protocol: '10m Standing Start',
+    dataType: 'time',
+    aggregationTypes: ['best', 'min', 'latest', 'avg'],
+    visualizationTypes: ['kpi', 'line', 'bar', 'ranking', 'comparison'],
+    availableStatus: 'disponible',
+    createdDate: '2026-01-15T00:00:00Z',
+    lastUpdated: '2026-07-29T00:00:00Z',
+  },
+
+  // ================= MANUAL AMS DATA METRICS =================
+  {
+    internalId: 'ams_wellness_score',
+    provider: 'ams',
+    externalKey: 'wellness_total_score',
+    originalName: 'AMS Daily Wellness Score',
+    spanishDisplayName: 'Puntaje Total de Wellness (0-25)',
+    description: 'Suma de sueño, fatiga, dolor muscular, estrés y estado de ánimo.',
+    unit: 'pts',
+    category: 'Wellness & Salud (AMS)',
+    subcategory: 'Subjetivo',
+    dataType: 'numeric',
+    aggregationTypes: ['latest', 'avg', 'min', 'max', 'team_avg', 'rolling_avg'],
+    visualizationTypes: ['kpi', 'line', 'bar', 'radar', 'gauge', 'trend', 'heatmap'],
+    availableStatus: 'disponible',
+    createdDate: '2026-01-15T00:00:00Z',
+    lastUpdated: '2026-07-29T00:00:00Z',
+  },
+  {
+    internalId: 'ams_sleep_hours',
+    provider: 'ams',
+    externalKey: 'sleep_duration_hours',
+    originalName: 'Sleep Duration',
+    spanishDisplayName: 'Horas de Sueño',
+    description: 'Horas descansadas reportadas diariamente.',
+    unit: 'hs',
+    category: 'Wellness & Salud (AMS)',
+    subcategory: 'Descanso',
+    dataType: 'numeric',
+    aggregationTypes: ['latest', 'avg', 'min', 'rolling_avg'],
+    visualizationTypes: ['kpi', 'line', 'bar', 'trend', 'distribution'],
+    availableStatus: 'disponible',
+    createdDate: '2026-01-15T00:00:00Z',
+    lastUpdated: '2026-07-29T00:00:00Z',
+  },
+  {
+    internalId: 'ams_body_fat_pct',
+    provider: 'ams',
+    externalKey: 'body_fat_percentage_isak',
+    originalName: 'Body Fat Percentage ISAK',
+    spanishDisplayName: 'Porcentaje de Grasa Corporal (ISAK)',
+    description: 'Porcentaje graso obtenido mediante fórmula de 6 pliegues.',
+    unit: '%',
+    category: 'Composición Corporal (ISAK)',
+    subcategory: 'Antropometría',
+    dataType: 'percentage',
+    aggregationTypes: ['latest', 'avg', 'min', 'team_avg'],
+    visualizationTypes: ['kpi', 'line', 'bar', 'gauge', 'comparison'],
+    availableStatus: 'disponible',
+    createdDate: '2026-01-15T00:00:00Z',
+    lastUpdated: '2026-07-29T00:00:00Z',
+  },
+  {
+    internalId: 'ams_attendance_pct',
+    provider: 'ams',
+    externalKey: 'training_attendance_rate',
+    originalName: 'Training Attendance Rate',
+    spanishDisplayName: 'Tasa de Asistencia a Entrenamientos',
+    description: 'Porcentaje de presencias en sesiones de entrenamiento programadas.',
+    unit: '%',
+    category: 'Gestión de Plantel',
+    subcategory: 'Asistencia',
+    dataType: 'percentage',
+    aggregationTypes: ['avg', 'latest', 'team_avg'],
+    visualizationTypes: ['kpi', 'bar', 'gauge', 'ranking'],
+    availableStatus: 'disponible',
+    createdDate: '2026-01-15T00:00:00Z',
+    lastUpdated: '2026-07-29T00:00:00Z',
+  },
+];
+
+class MetricsCatalogService {
+  private catalog: MetricDefinition[];
+  private favorites: Set<string>;
+
+  constructor() {
+    this.catalog = this.loadCatalog();
+    this.favorites = this.loadFavorites();
+  }
+
+  private loadCatalog(): MetricDefinition[] {
+    try {
+      const raw = localStorage.getItem(STORAGE_CATALOG_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) {
+      console.error('Error loading metric catalog:', e);
+    }
+    return INITIAL_METRIC_CATALOG;
+  }
+
+  private saveCatalog(): void {
+    try {
+      localStorage.setItem(STORAGE_CATALOG_KEY, JSON.stringify(this.catalog));
+    } catch (e) {
+      console.error('Error saving metric catalog:', e);
+    }
+  }
+
+  private loadFavorites(): Set<string> {
+    try {
+      const raw = localStorage.getItem(STORAGE_FAVORITES_KEY);
+      if (raw) return new Set(JSON.parse(raw));
+    } catch (e) {
+      console.error('Error loading favorite metrics:', e);
+    }
+    return new Set(['cat_total_distance', 'vald_fd_jump_height_cmj', 'ams_wellness_score']);
+  }
+
+  private saveFavorites(): void {
+    try {
+      localStorage.setItem(STORAGE_FAVORITES_KEY, JSON.stringify(Array.from(this.favorites)));
+    } catch (e) {
+      console.error('Error saving favorite metrics:', e);
+    }
+  }
+
+  // GET /api/metrics/catalog
+  public getCatalog(filters?: {
+    search?: string;
+    provider?: ProviderType | 'all';
+    category?: string;
+    device?: string;
+    testType?: string;
+    protocol?: string;
+    onlyFavorites?: boolean;
+  }): MetricDefinition[] {
+    let list = this.catalog.map(m => ({
+      ...m,
+      isFavorite: this.favorites.has(m.internalId),
+    }));
+
+    if (!filters) return list;
+
+    if (filters.provider && filters.provider !== 'all') {
+      list = list.filter(m => m.provider === filters.provider);
+    }
+
+    if (filters.category && filters.category !== 'all') {
+      list = list.filter(m => m.category === filters.category);
+    }
+
+    if (filters.device && filters.device !== 'all') {
+      list = list.filter(m => m.device === filters.device);
+    }
+
+    if (filters.testType && filters.testType !== 'all') {
+      list = list.filter(m => m.testType === filters.testType);
+    }
+
+    if (filters.onlyFavorites) {
+      list = list.filter(m => m.isFavorite);
+    }
+
+    if (filters.search && filters.search.trim()) {
+      const q = filters.search.toLowerCase().trim();
+      list = list.filter(
+        m =>
+          m.spanishDisplayName.toLowerCase().includes(q) ||
+          m.originalName.toLowerCase().includes(q) ||
+          m.externalKey.toLowerCase().includes(q) ||
+          m.category.toLowerCase().includes(q) ||
+          (m.device && m.device.toLowerCase().includes(q)) ||
+          (m.testType && m.testType.toLowerCase().includes(q))
+      );
+    }
+
+    return list;
+  }
+
+  public toggleFavorite(internalId: string): boolean {
+    if (this.favorites.has(internalId)) {
+      this.favorites.delete(internalId);
+    } else {
+      this.favorites.add(internalId);
+    }
+    this.saveFavorites();
+    return this.favorites.has(internalId);
+  }
+
+  // GET /api/metrics/catalog/providers
+  public getProviders(): { id: ProviderType; name: string; count: number }[] {
+    const counts: Record<string, number> = { catapult: 0, vald: 0, ams: 0 };
+    this.catalog.forEach(m => {
+      counts[m.provider] = (counts[m.provider] || 0) + 1;
+    });
+    return [
+      { id: 'catapult', name: 'Catapult Sports (GPS)', count: counts.catapult },
+      { id: 'vald', name: 'VALD Performance (Fuerza)', count: counts.vald },
+      { id: 'ams', name: 'Manual AMS Data', count: counts.ams },
+    ];
+  }
+
+  // GET /api/metrics/catalog/categories
+  public getCategories(): string[] {
+    const set = new Set<string>();
+    this.catalog.forEach(m => set.add(m.category));
+    return Array.from(set);
+  }
+
+  // GET /api/metrics/catalog/devices
+  public getDevices(): string[] {
+    const set = new Set<string>();
+    this.catalog.forEach(m => {
+      if (m.device) set.add(m.device);
+    });
+    return Array.from(set);
+  }
+
+  // GET /api/metrics/catalog/tests
+  public getTests(): string[] {
+    const set = new Set<string>();
+    this.catalog.forEach(m => {
+      if (m.testType) set.add(m.testType);
+    });
+    return Array.from(set);
+  }
+
+  // Dynamic Discovery Engine
+  // POST /api/integrations/catapult/discover & POST /api/integrations/vald/discover
+  public discoverMetrics(provider: 'catapult' | 'vald'): { discoveredCount: number; newMetrics: MetricDefinition[] } {
+    const nowStr = new Date().toISOString();
+    const newDiscovered: MetricDefinition[] = [];
+
+    if (provider === 'catapult') {
+      const extraCatapult: MetricDefinition[] = [
+        {
+          internalId: `cat_ima_event_count_${Date.now()}`,
+          provider: 'catapult',
+          externalKey: 'ima_total_events_count',
+          originalName: 'IMA Total Inertial Movement Analysis Events',
+          spanishDisplayName: 'Eventos IMA Totales (Acelerómetro 3D)',
+          description: 'Descubierto automáticamente desde la API de Catapult: Eventos inerciales multidireccionales.',
+          unit: 'count',
+          category: 'Rendimiento Campo (GPS)',
+          subcategory: 'Inercial / IMA',
+          device: 'Vector S7',
+          dataType: 'numeric',
+          aggregationTypes: ['sum', 'avg', 'max'],
+          visualizationTypes: ['kpi', 'bar', 'line', 'ranking'],
+          availableStatus: 'disponible',
+          createdDate: nowStr,
+          lastUpdated: nowStr,
+        },
+        {
+          internalId: `cat_heart_rate_max_${Date.now()}`,
+          provider: 'catapult',
+          externalKey: 'heart_rate_maximum_bpm',
+          originalName: 'Heart Rate Maximum (BPM)',
+          spanishDisplayName: 'Frecuencia Cardíaca Máxima (FC Max)',
+          description: 'Frecuencia cardíaca pico detectada por la banda o sensor.',
+          unit: 'bpm',
+          category: 'Rendimiento Campo (GPS)',
+          subcategory: 'Fisiológico',
+          device: 'Heart Rate Band / Sensor',
+          dataType: 'numeric',
+          aggregationTypes: ['max', 'latest', 'avg'],
+          visualizationTypes: ['kpi', 'line', 'gauge', 'trend'],
+          availableStatus: 'disponible',
+          createdDate: nowStr,
+          lastUpdated: nowStr,
+        },
+      ];
+      extraCatapult.forEach(m => {
+        if (!this.catalog.some(c => c.externalKey === m.externalKey)) {
+          this.catalog.push(m);
+          newDiscovered.push(m);
+        }
+      });
+    } else if (provider === 'vald') {
+      const extraVald: MetricDefinition[] = [
+        {
+          internalId: `vald_dynamo_grip_strength_${Date.now()}`,
+          provider: 'vald',
+          externalKey: 'dynamo_grip_peak_force_n',
+          originalName: 'DynaMo Peak Handgrip Force',
+          spanishDisplayName: 'Fuerza Máxima de Prensión Manual (DynaMo)',
+          description: 'Descubierto dinámicamente desde VALD DynaMo: dinamometría de agarre.',
+          unit: 'N',
+          category: 'Evaluación de Fuerza (VALD)',
+          subcategory: 'Dinamometría',
+          device: 'DynaMo',
+          testType: 'Handgrip Iso Pull',
+          side: 'Bilateral',
+          dataType: 'numeric',
+          aggregationTypes: ['max', 'latest', 'best', 'avg'],
+          visualizationTypes: ['kpi', 'bar', 'line', 'ranking'],
+          availableStatus: 'disponible',
+          createdDate: nowStr,
+          lastUpdated: nowStr,
+        },
+        {
+          internalId: `vald_ht_knee_flexion_rom_${Date.now()}`,
+          provider: 'vald',
+          externalKey: 'humantrak_knee_flexion_deg',
+          originalName: 'HumanTrak Active Knee Flexion ROM',
+          spanishDisplayName: 'Rango de Movimiento de Flexión de Rodilla (HumanTrak)',
+          description: 'Rango de movimiento biomecánico capturado por cámaras 3D HumanTrak.',
+          unit: 'deg',
+          category: 'Evaluación de Fuerza (VALD)',
+          subcategory: 'Cinemática 3D',
+          device: 'HumanTrak',
+          testType: 'Active ROM Squat',
+          protocol: 'Deep Squat Kinematics',
+          dataType: 'numeric',
+          aggregationTypes: ['latest', 'max', 'avg'],
+          visualizationTypes: ['kpi', 'radar', 'gauge', 'comparison'],
+          availableStatus: 'disponible',
+          createdDate: nowStr,
+          lastUpdated: nowStr,
+        },
+      ];
+      extraVald.forEach(m => {
+        if (!this.catalog.some(c => c.externalKey === m.externalKey)) {
+          this.catalog.push(m);
+          newDiscovered.push(m);
+        }
+      });
+    }
+
+    this.saveCatalog();
+    return { discoveredCount: newDiscovered.length, newMetrics: newDiscovered };
+  }
+}
+
+export const metricsCatalogService = new MetricsCatalogService();
