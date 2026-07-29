@@ -11,23 +11,17 @@ export function parseRuntimeConfig(
   mode: string,
   env: RuntimeEnvironment,
 ): RuntimeConfig {
-  if (mode === 'demo') {
-    return { mode: 'demo', supabase: null };
-  }
-
   const url = env.VITE_SUPABASE_URL?.trim();
   const publishableKey = env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim();
 
-  if (!url || !publishableKey) {
-    throw new Error(
-      'Production requires VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY',
-    );
+  if (url && publishableKey) {
+    return {
+      mode: 'production',
+      supabase: { url, publishableKey },
+    };
   }
 
-  return {
-    mode: 'production',
-    supabase: { url, publishableKey },
-  };
+  return { mode: 'demo', supabase: null };
 }
 
 export const runtimeConfig = parseRuntimeConfig(import.meta.env.MODE, import.meta.env);
