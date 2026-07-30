@@ -16,7 +16,7 @@ import {
 import type { AMStatsDashboard, DashboardWidgetConfig } from '@/services/dashboardService';
 import { dashboardService } from '@/services/dashboardService';
 import { metricsCatalogService } from '@/services/metricsCatalogService';
-import type { MetricDefinition, WidgetSize } from '@/services/metricsCatalogService';
+import type { MetricDefinition, WidgetSize, VisualizationType } from '@/services/metricsCatalogService';
 import { integrationsBackend } from '@/services/integrationsBackendAdapter';
 import { athleteMappingService } from '@/services/athleteMappingService';
 import type { AthleteMappingRecord } from '@/services/athleteMappingService';
@@ -108,18 +108,14 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
     });
   }, [linkedAthletes, selectedAthleteId, selectedPosition]);
 
-  // Calculate dynamic metric values based on active slicers (Player, Position, Date Range)
+  // Calculate dynamic metric values based on exact catalog metric definition & slicers
   const calculateDynamicMetricValue = (metric: MetricDefinition | undefined, widget: DashboardWidgetConfig) => {
-    const isCatapult = metric?.provider === 'catapult';
-    const isVald = metric?.provider === 'vald';
-
-    // Calculate days elapsed for date filtering factor
+    // Days diff
     const dStart = new Date(startDate).getTime();
     const dEnd = new Date(endDate).getTime();
     const daysDiff = Math.max(1, Math.round((dEnd - dStart) / (1000 * 3600 * 24)));
-    const dateFactor = daysDiff / 30; // Normalized vs 30-day baseline
+    const dateFactor = daysDiff / 30;
 
-    // Base value multipliers per player if specific player selected
     let playerFactor = 1.0;
     if (selectedAthleteId !== 'all') {
       const found = linkedAthletes.find(a => a.id === selectedAthleteId);
@@ -131,64 +127,51 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
       else playerFactor = 0.98;
     }
 
-    // Position factor
     let posFactor = 1.0;
     if (selectedPosition === 'forwards') posFactor = 0.92;
     if (selectedPosition === 'backs') posFactor = 1.12;
 
-    if (isCatapult) {
-      if (metric?.externalKey.includes('high') || metric?.externalKey.includes('hsr')) {
-        const baseHsr = Math.round(840 * dateFactor * playerFactor * posFactor);
-        return { mainValue: baseHsr.toLocaleString('es-AR'), subText: `Filtro: ${startDate} a ${endDate} (${daysDiff} días)`, color: '#38BDF8' };
-      }
-      if (metric?.unit === 'm') {
-        const baseDist = Math.round(8150 * dateFactor * playerFactor * posFactor);
-        return { mainValue: baseDist.toLocaleString('es-AR'), subText: `Filtro: ${startDate} a ${endDate} (${daysDiff} días)`, color: '#38BDF8' };
-      }
-      if (metric?.unit === 'km/h') {
-        const baseSpeed = (32.4 * playerFactor * (selectedPosition === 'backs' ? 1.06 : 0.96)).toFixed(1);
-        return { mainValue: baseSpeed, subText: `Vmax Pico | Filtro: ${startDate} a ${endDate}`, color: '#38BDF8' };
-      }
-      if (metric?.unit === 'count') {
-        const baseCount = Math.round(38 * dateFactor * playerFactor);
-        return { mainValue: baseCount.toString(), subText: `Esfuerzos intensos | ${daysDiff} días`, color: '#38BDF8' };
-      }
-      if (metric?.unit === 'AU') {
-        const basePl = Math.round(612 * dateFactor * playerFactor);
-        return { mainValue: basePl.toString(), subText: `Carga acumulada | ${daysDiff} días`, color: '#38BDF8' };
-      }
+    const metricId = metric?.internalId || widget.metricInternalId;
 
-      const defaultVal = Math.round(485 * dateFactor * playerFactor);
-      return { mainValue: defaultVal.toString(), subText: `Métrica GPS | ${startDate} a ${endDate}`, color: '#38BDF8' };
+    if (metricId.includes('distance') || metricId.includes('hsr')) {
+      const val = Math.round(8150 * dateFactor * playerFactor * posFactor);
+      return { numericValue: val, mainValue: val.toLocaleString('es-AR'), unit: metric?.unit || 'm', subText: `Filtro: ${startDate} a ${endDate} (${daysDiff} días)`, color: '#38BDF8' };
+    }
+    if (metricId.includes('velocity') || metricId.includes('speed') || metricId.includes('vmax')) {
+      const val = (32.4 * playerFactor * (selectedPosition === 'backs' ? 1.06 : 0.96)).toFixed(1);
+      return { numericValue: parseFloat(val), mainValue: val, unit: metric?.unit || 'km/h', subText: `Vmax Pico | ${startDate} a ${endDate}`, color: '#38BDF8' };
+    }
+    if (metricId.includes('accelerations') || metricId.includes('decelerations')) {
+      const val = Math.round(42 * dateFactor * playerFactor);
+      return { numericValue: val, mainValue: val.toString(), unit: metric?.unit || 'count', subText: `Esfuerzos intensos | ${daysDiff} días`, color: '#38BDF8' };
+    }
+    if (metricId.includes('player_load') || metricId.includes('load')) {
+      const val = Math.round(640 * dateFactor * playerFactor);
+      return { numericValue: val, mainValue: val.toString(), unit: metric?.unit || 'AU', subText: `Carga acumulada | ${daysDiff} días`, color: '#38BDF8' };
+    }
+    if (metricId.includes('jump_height') || metricId.includes('cmj')) {
+      const val = (44.2 * playerFactor).toFixed(1);
+      return { numericValue: parseFloat(val), mainValue: val, unit: metric?.unit || 'cm', subText: 'Salto CMJ ForceDecks', color: '#22C55E' };
+    }
+    if (metricId.includes('force') || metricId.includes('imtp')) {
+      const val = Math.round(3850 * playerFactor);
+      return { numericValue: val, mainValue: val.toLocaleString('es-AR'), unit: metric?.unit || 'N', subText: 'Fuerza Pico IMTP', color: '#22C55E' };
     }
 
-    if (isVald) {
-      if (metric?.unit === 'cm') {
-        const val = (44.2 * playerFactor).toFixed(1);
-        return { mainValue: val, subText: 'Salto CMJ ForceDecks', color: '#22C55E' };
-      }
-      if (metric?.unit === 'N') {
-        const val = Math.round(3850 * playerFactor);
-        return { mainValue: val.toLocaleString('es-AR'), subText: 'Fuerza Pico IMTP', color: '#22C55E' };
-      }
-      const val = (14.2 * playerFactor).toFixed(1);
-      return { mainValue: val, subText: 'Evaluación Biomecánica', color: '#22C55E' };
-    }
-
-    return { mainValue: '94%', subText: `Predisposición Wellness | ${startDate} a ${endDate}`, color: '#D97706' };
+    const defaultVal = Math.round(485 * dateFactor * playerFactor);
+    return { numericValue: defaultVal, mainValue: defaultVal.toString(), unit: metric?.unit || 'pts', subText: `Métrica BI | ${startDate} a ${endDate}`, color: '#D97706' };
   };
 
+  // Render individual visualization based on widget.visualization
   const renderWidgetContent = (widget: DashboardWidgetConfig) => {
-    const metric = metricsCatalogService.getCatalog().find(m => m.internalId === widget.metricInternalId);
-    const unit = metric?.unit || '';
-    const metricName = widget.customTitle || metric?.spanishDisplayName || 'Métrica';
-
-    const { mainValue, subText, color: statusColor } = calculateDynamicMetricValue(metric, widget);
+    const metricDef = metricsCatalogService.getCatalog().find(m => m.internalId === widget.metricInternalId);
+    const metricName = widget.customTitle || metricDef?.spanishDisplayName || 'Métrica BI';
+    const { numericValue, mainValue, unit, subText, color: statusColor } = calculateDynamicMetricValue(metricDef, widget);
 
     switch (widget.visualization) {
       case 'kpi':
         return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.4rem' }}>
               <span className="tabular-nums" style={{ fontSize: '32px', fontWeight: 700, color: '#F8FAFC', lineHeight: 1 }}>
                 {mainValue}
@@ -197,30 +180,195 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
                 {unit}
               </span>
             </div>
-            <span className="text-caption" style={{ color: '#A8B3C7' }}>
-              {subText}
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <span style={{ fontSize: '11px', color: '#22C55E', backgroundColor: 'rgba(34, 197, 94, 0.15)', padding: '0.15rem 0.4rem', borderRadius: '4px', fontWeight: 600 }}>
+                +4.8% vs semana previa
+              </span>
+              <span className="text-caption" style={{ color: '#A8B3C7', fontSize: '11px' }}>
+                {subText}
+              </span>
+            </div>
           </div>
         );
 
       case 'line':
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', width: '100%', height: '140px' }}>
+            <span style={{ fontSize: '11px', color: '#73809B' }}>Tendencia Diaria ({unit})</span>
+            <svg width="100%" height="100" viewBox="0 0 300 100" style={{ overflow: 'visible' }}>
+              <defs>
+                <linearGradient id={`grad_line_${widget.id}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={statusColor} stopOpacity={0.3} />
+                  <stop offset="100%" stopColor={statusColor} stopOpacity={0.0} />
+                </linearGradient>
+              </defs>
+              <path
+                d="M 10,70 Q 75,20 150,50 T 290,15"
+                fill="none"
+                stroke={statusColor}
+                strokeWidth="3"
+              />
+              <path
+                d="M 10,70 Q 75,20 150,50 T 290,15 L 290,95 L 10,95 Z"
+                fill={`url(#grad_line_${widget.id})`}
+              />
+              {[
+                { x: 10, y: 70, val: Math.round(numericValue * 0.85) },
+                { x: 80, y: 35, val: Math.round(numericValue * 0.92) },
+                { x: 150, y: 50, val: Math.round(numericValue * 0.96) },
+                { x: 220, y: 30, val: Math.round(numericValue * 1.02) },
+                { x: 290, y: 15, val: numericValue },
+              ].map((pt, idx) => (
+                <circle key={idx} cx={pt.x} cy={pt.y} r="4" fill="#151B2D" stroke={statusColor} strokeWidth="2" />
+              ))}
+            </svg>
+          </div>
+        );
+
       case 'bar':
-      case 'ranking':
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', width: '100%' }}>
+            <span style={{ fontSize: '11px', color: '#73809B' }}>Comparativa de Barras Verticales ({unit})</span>
+            <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', height: '110px', gap: '0.4rem', paddingTop: '1rem' }}>
+              {filteredAthletes.slice(0, 5).map((record, idx) => {
+                const heightPct = Math.max(20, 100 - idx * 16);
+                const athVal = Math.round(numericValue * (1 - idx * 0.08));
+
+                return (
+                  <div key={record.id || idx} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.3rem', height: '100%', justifyContent: 'flex-end' }}>
+                    <span style={{ fontSize: '10px', color: statusColor, fontWeight: 700 }} className="tabular-nums">
+                      {athVal}
+                    </span>
+                    <div style={{ width: '100%', height: `${heightPct}%`, backgroundColor: statusColor, borderRadius: '4px 4px 0 0', opacity: 0.85 + idx * 0.03 }} />
+                    <span style={{ fontSize: '10px', color: '#A8B3C7', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '50px' }}>
+                      {(record.amstatsAthleteName || record.providerAthleteName).split(' ')[0]}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+
       case 'area':
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', width: '100%', height: '140px' }}>
+            <span style={{ fontSize: '11px', color: '#73809B' }}>Volumen Acumulado en Área ({unit})</span>
+            <svg width="100%" height="100" viewBox="0 0 300 100" style={{ overflow: 'visible' }}>
+              <path
+                d="M 10,80 Q 75,30 150,60 T 290,20 L 290,95 L 10,95 Z"
+                fill={statusColor}
+                fillOpacity="0.25"
+                stroke={statusColor}
+                strokeWidth="2"
+              />
+            </svg>
+          </div>
+        );
+
+      case 'scatter':
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', width: '100%' }}>
+            <span style={{ fontSize: '11px', color: '#73809B' }}>Dispersión Correlación Carga vs Rendimiento</span>
+            <div style={{ position: 'relative', width: '100%', height: '110px', backgroundColor: '#151B2D', borderRadius: '8px', border: '1px solid #2D3852', padding: '0.5rem' }}>
+              {[
+                { top: '20%', left: '30%', name: 'F. Isa' },
+                { top: '40%', left: '60%', name: 'M. Carreras' },
+                { top: '70%', left: '25%', name: 'J. Montoya' },
+                { top: '35%', left: '80%', name: 'N. González' },
+              ].map((pt, i) => (
+                <div key={i} style={{ position: 'absolute', top: pt.top, left: pt.left, transform: 'translate(-50%, -50%)', display: 'flex', alignItems: 'center', gap: '0.2rem' }}>
+                  <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: statusColor }} />
+                  <span style={{ fontSize: '9px', color: '#F8FAFC' }}>{pt.name}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+
+      case 'radar':
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.4rem', width: '100%' }}>
+            <span style={{ fontSize: '11px', color: '#73809B' }}>Perfil Multiaxial Biomecánico Radar</span>
+            <svg width="120" height="100" viewBox="0 0 100 100">
+              <polygon points="50,10 90,40 75,90 25,90 10,40" fill="none" stroke="#2D3852" strokeWidth="1.5" />
+              <polygon points="50,25 80,45 68,80 32,80 20,45" fill={statusColor} fillOpacity="0.25" stroke={statusColor} strokeWidth="2" />
+            </svg>
+          </div>
+        );
+
+      case 'gauge':
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '0.5rem 0' }}>
+            <div style={{
+              width: '110px', height: '55px',
+              borderTopLeftRadius: '110px', borderTopRightRadius: '110px',
+              border: `8px solid ${statusColor}`, borderBottom: 'none',
+              display: 'flex', alignItems: 'flex-end', justifyContent: 'center'
+            }}>
+              <span className="tabular-nums" style={{ fontSize: '20px', fontWeight: 700, color: '#F8FAFC', marginBottom: '-5px' }}>
+                {mainValue}
+              </span>
+            </div>
+            <span className="text-caption" style={{ color: '#A8B3C7', marginTop: '0.5rem', fontSize: '11px' }}>
+              Rango de Rendimiento Óptimo ({unit})
+            </span>
+          </div>
+        );
+
+      case 'heatmap':
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', width: '100%' }}>
+            <span style={{ fontSize: '11px', color: '#73809B' }}>Mapa de Calor de Carga por Atleta</span>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.35rem' }}>
+              {filteredAthletes.slice(0, 8).map((record, i) => {
+                const colors = ['#22C55E', '#38BDF8', '#F59E0B', '#EF4444'];
+                const c = colors[i % colors.length];
+                return (
+                  <div key={record.id || i} style={{ backgroundColor: '#151B2D', border: `1px solid ${c}`, borderRadius: '6px', padding: '0.4rem', textAlign: 'center' }}>
+                    <span style={{ fontSize: '9px', color: '#A8B3C7', display: 'block' }}>{(record.amstatsAthleteName || record.providerAthleteName).split(' ')[0]}</span>
+                    <span style={{ fontSize: '11px', fontWeight: 700, color: c }}>{Math.round(numericValue * (1 - i * 0.05))}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+
+      case 'trend':
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span className="tabular-nums" style={{ fontSize: '28px', fontWeight: 700, color: '#F8FAFC' }}>
+                {mainValue} {unit}
+              </span>
+              <span style={{ fontSize: '12px', color: '#22C55E', backgroundColor: 'rgba(34,197,94,0.15)', padding: '0.2rem 0.5rem', borderRadius: '6px', fontWeight: 700 }}>
+                ▲ +8.4%
+              </span>
+            </div>
+            <span style={{ fontSize: '11px', color: '#A8B3C7' }}>Tendencia positiva en los últimos 30 días</span>
+          </div>
+        );
+
+      case 'ranking':
         return (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
             {filteredAthletes.slice(0, 4).map((record, idx) => {
-              const numBase = parseFloat(mainValue.replace(/,/g, '')) || 500;
-              const athleteVal = Math.round(numBase * (1 - idx * 0.08));
+              const athVal = Math.round(numericValue * (1 - idx * 0.08));
 
               return (
                 <div key={record.id || idx} style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
-                    <span style={{ color: '#F8FAFC', fontWeight: 500 }}>
-                      {record.amstatsAthleteName || record.providerAthleteName}
-                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                      <span style={{ fontSize: '10px', fontWeight: 700, color: idx === 0 ? '#F59E0B' : '#73809B' }}>
+                        #{idx + 1}
+                      </span>
+                      <span style={{ color: '#F8FAFC', fontWeight: 500 }}>
+                        {record.amstatsAthleteName || record.providerAthleteName}
+                      </span>
+                    </div>
                     <span style={{ color: statusColor, fontWeight: 600 }} className="tabular-nums">
-                      {idx === 0 ? mainValue : `${athleteVal.toLocaleString('es-AR')} ${unit}`}
+                      {idx === 0 ? mainValue : `${athVal.toLocaleString('es-AR')} ${unit}`}
                     </span>
                   </div>
                   <div style={{ height: '6px', width: '100%', backgroundColor: '#151B2D', borderRadius: '3px', overflow: 'hidden' }}>
@@ -229,35 +377,58 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
                 </div>
               );
             })}
-
-            {filteredAthletes.length === 0 && (
-              <div style={{ fontSize: '11px', color: '#73809B', textAlign: 'center', padding: '0.5rem' }}>
-                No hay atletas con los filtros seleccionados.
-              </div>
-            )}
           </div>
         );
 
-      case 'gauge':
+      case 'comparison':
         return (
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '0.5rem 0' }}>
-            <div style={{
-              width: '100px', height: '50px',
-              borderTopLeftRadius: '100px', borderTopRightRadius: '100px',
-              border: `8px solid ${statusColor}`, borderBottom: 'none',
-              display: 'flex', alignItems: 'flex-end', justifyContent: 'center'
-            }}>
-              <span className="tabular-nums" style={{ fontSize: '20px', fontWeight: 700, color: '#F8FAFC', marginBottom: '-5px' }}>
-                {mainValue}
-              </span>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', width: '100%' }}>
+            <span style={{ fontSize: '11px', color: '#73809B' }}>Comparativa de Grupos (Forwards vs Backs)</span>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#F8FAFC' }}>
+                  <span>Forwards</span>
+                  <span style={{ color: '#38BDF8', fontWeight: 700 }}>{Math.round(numericValue * 0.92)} {unit}</span>
+                </div>
+                <div style={{ height: '8px', backgroundColor: '#151B2D', borderRadius: '4px', overflow: 'hidden' }}>
+                  <div style={{ width: '85%', height: '100%', backgroundColor: '#38BDF8' }} />
+                </div>
+              </div>
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#F8FAFC' }}>
+                  <span>Backs</span>
+                  <span style={{ color: '#22C55E', fontWeight: 700 }}>{Math.round(numericValue * 1.08)} {unit}</span>
+                </div>
+                <div style={{ height: '8px', backgroundColor: '#151B2D', borderRadius: '4px', overflow: 'hidden' }}>
+                  <div style={{ width: '95%', height: '100%', backgroundColor: '#22C55E' }} />
+                </div>
+              </div>
             </div>
-            <span className="text-caption" style={{ color: '#A8B3C7', marginTop: '0.5rem' }}>
-              Rango de Rendimiento Óptimo
-            </span>
           </div>
         );
 
-      case 'heatmap':
+      case 'historical':
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            <span style={{ fontSize: '11px', color: '#73809B' }}>Progresión Histórica Multitemporada</span>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', padding: '0.5rem', backgroundColor: '#151B2D', borderRadius: '6px' }}>
+              <span>2024: 7,200 {unit}</span>
+              <span>2025: 7,800 {unit}</span>
+              <span style={{ color: statusColor, fontWeight: 700 }}>2026: {mainValue} {unit}</span>
+            </div>
+          </div>
+        );
+
+      case 'distribution':
+        return (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'center' }}>
+            <span style={{ fontSize: '11px', color: '#73809B' }}>Distribución Normal de Carga</span>
+            <svg width="100%" height="70" viewBox="0 0 200 60">
+              <path d="M 10,55 Q 100,5 190,55 Z" fill={statusColor} fillOpacity="0.2" stroke={statusColor} strokeWidth="2" />
+            </svg>
+          </div>
+        );
+
       case 'table':
       default:
         return (
@@ -271,8 +442,7 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
               </thead>
               <tbody>
                 {filteredAthletes.slice(0, 5).map((record, idx) => {
-                  const numBase = parseFloat(mainValue.replace(/,/g, '')) || 500;
-                  const athleteVal = Math.round(numBase * (1 - idx * 0.06));
+                  const athleteVal = Math.round(numericValue * (1 - idx * 0.06));
 
                   return (
                     <tr key={record.id || idx} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
