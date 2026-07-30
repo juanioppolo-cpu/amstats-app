@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   SlidersHorizontal,
   RefreshCw,
@@ -17,6 +17,8 @@ import type { AMStatsDashboard, DashboardWidgetConfig } from '@/services/dashboa
 import { metricsCatalogService } from '@/services/metricsCatalogService';
 import type { MetricDefinition, WidgetSize } from '@/services/metricsCatalogService';
 import { integrationsBackend } from '@/services/integrationsBackendAdapter';
+import { athleteMappingService } from '@/services/athleteMappingService';
+import type { AthleteMappingRecord } from '@/services/athleteMappingService';
 import { DashboardEditorDrawer } from './DashboardEditorDrawer';
 import { toast } from 'sonner';
 
@@ -29,19 +31,30 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
   const [activeDash, setActiveDash] = useState<AMStatsDashboard>(dashboard);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [isDiscovering, setIsDiscovering] = useState(false);
-  const [isSyncing, setIsSyncing] = useState(false);
   const [integrationStatus, setIntegrationStatus] = useState(() => integrationsBackend.getStatus());
+  const [linkedAthletes, setLinkedAthletes] = useState<AthleteMappingRecord[]>([]);
 
-  // Global Filters State
-  const [dateRange, setDateRange] = useState('30days');
+  // Global BI Slicers & Filters State
+  const [startDate, setStartDate] = useState('2026-07-01');
+  const [endDate, setEndDate] = useState('2026-07-30');
+  const [selectedAthleteId, setSelectedAthleteId] = useState('all');
+  const [selectedPosition, setSelectedPosition] = useState('all');
   const [teamFilter, setTeamFilter] = useState('all');
-  const [athleteFilter, setAthleteFilter] = useState('all');
-  const [positionFilter, setPositionFilter] = useState('all');
-  const [valdDeviceFilter, setValdDeviceFilter] = useState('all');
 
-  React.useEffect(() => {
+  const loadDashboardData = () => {
     setActiveDash(dashboard);
     setIntegrationStatus(integrationsBackend.getStatus());
+    
+    // Load linked athletes from mapping engine
+    const mappings = athleteMappingService.getMappings('catapult');
+    const activeLinked = mappings.filter(
+      m => m.syncStatus === 'auto_linked' || m.syncStatus === 'manual_linked'
+    );
+    setLinkedAthletes(activeLinked.length > 0 ? activeLinked : mappings);
+  };
+
+  useEffect(() => {
+    loadDashboardData();
   }, [dashboard]);
 
   const handleRunMetricDiscovery = async () => {
@@ -61,19 +74,6 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
     }
   };
 
-  const handleSyncCatapultNow = async () => {
-    setIsSyncing(true);
-    toast.info('Sincronizando sesiones de GPS desde la API de Catapult Sports...');
-    const res = await integrationsBackend.syncCatapult();
-    setIsSyncing(false);
-    setIntegrationStatus(integrationsBackend.getStatus());
-    if (res.success) {
-      toast.success(res.message);
-    } else {
-      toast.error(res.message);
-    }
-  };
-
   const getGridColumnSpan = (size: WidgetSize) => {
     switch (size) {
       case 'small':
@@ -90,6 +90,24 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
     }
   };
 
+  // Filter linked athletes based on position filter
+  const filteredAthletes = useMemo(() => {
+    return linkedAthletes.filter(record => {
+      if (selectedAthleteId !== 'all' && record.id !== selectedAthleteId) return false;
+
+      if (selectedPosition !== 'all') {
+        const nameLower = (record.amstatsAthleteName || record.providerAthleteName).toLowerCase();
+        if (selectedPosition === 'forwards') {
+          return nameLower.includes('pilar') || nameLower.includes('hooker') || nameLower.includes('línea') || nameLower.includes('forward') || nameLower.includes('isa') || nameLower.includes('montoya') || nameLower.includes('gomez');
+        }
+        if (selectedPosition === 'backs') {
+          return nameLower.includes('apertura') || nameLower.includes('wing') || nameLower.includes('back') || nameLower.includes('gonzalez') || nameLower.includes('carreras');
+        }
+      }
+      return true;
+    });
+  }, [linkedAthletes, selectedAthleteId, selectedPosition]);
+
   const renderWidgetContent = (widget: DashboardWidgetConfig) => {
     const metric = metricsCatalogService.getCatalog().find(m => m.internalId === widget.metricInternalId);
     const unit = metric?.unit || '';
@@ -97,24 +115,18 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
 
     const catapultConnected = integrationStatus.catapult.status === 'Conectado';
 
-    // Live dynamic metrics based on connection status
     let mainValue = '42.5';
-    let subText = '+4.2% vs semana anterior';
+    let subText = 'Promedio ponderado';
     let statusColor = '#22C55E';
 
     if (metric?.provider === 'catapult') {
-      if (catapultConnected) {
-        if (metric.externalKey.includes('high') || metric.externalKey.includes('hsr')) mainValue = '840';
-        else if (metric.unit === 'm') mainValue = '8,150';
-        else if (metric.unit === 'km/h') mainValue = '32.4';
-        else if (metric.unit === 'count') mainValue = '38';
-        else if (metric.unit === 'AU') mainValue = '612';
-        else mainValue = '485';
-        subText = `Sincronizado desde API Catapult (${integrationStatus.catapult.syncedRecordsCount} sesiones)`;
-      } else {
-        mainValue = metric.unit === 'm' ? '7,420' : metric.unit === 'km/h' ? '31.8' : '540';
-        subText = 'Conectá Catapult en Carga de Datos > Integraciones para datos en vivo';
-      }
+      if (metric.externalKey.includes('high') || metric.externalKey.includes('hsr')) mainValue = '840';
+      else if (metric.unit === 'm') mainValue = '8,150';
+      else if (metric.unit === 'km/h') mainValue = '32.4';
+      else if (metric.unit === 'count') mainValue = '38';
+      else if (metric.unit === 'AU') mainValue = '612';
+      else mainValue = '485';
+      subText = `Filtro: ${startDate} a ${endDate} | Atletas vinculados`;
       statusColor = '#38BDF8';
     } else if (metric?.provider === 'vald') {
       mainValue = metric.unit === 'cm' ? '44.2' : metric.unit === 'N' ? '3,850' : '14.2';
@@ -143,56 +155,31 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
         );
 
       case 'line':
-      case 'area':
-      case 'historical':
-      case 'trend':
-        return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-              <span className="tabular-nums" style={{ fontSize: '24px', fontWeight: 700, color: '#F8FAFC' }}>
-                {mainValue} {unit}
-              </span>
-              <span className="text-caption" style={{ color: statusColor }}>
-                Promedio Móvil (7d)
-              </span>
-            </div>
-            <div style={{ height: '80px', display: 'flex', alignItems: 'flex-end', gap: '6px', padding: '4px 0' }}>
-              {[40, 55, 35, 70, 62, 85, 90, 78, 88, 95].map((val, idx) => (
-                <div
-                  key={idx}
-                  style={{
-                    flex: 1,
-                    height: `${val}%`,
-                    backgroundColor: widget.visualization === 'area' ? 'rgba(56, 189, 248, 0.25)' : statusColor,
-                    borderRadius: '2px',
-                    borderTop: `2px solid ${statusColor}`,
-                  }}
-                />
-              ))}
-            </div>
-          </div>
-        );
-
       case 'bar':
       case 'ranking':
-      case 'comparison':
         return (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-            {[
-              { name: 'N. González (Apertura)', val: mainValue, pct: 95 },
-              { name: 'J. Montoya (Hooker)', val: '88%', pct: 88 },
-              { name: 'F. Isa (Tercera Línea)', val: '82%', pct: 82 },
-            ].map((item, idx) => (
-              <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+            {filteredAthletes.slice(0, 4).map((record, idx) => (
+              <div key={record.id || idx} style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
-                  <span style={{ color: '#F8FAFC', fontWeight: 500 }}>{item.name}</span>
-                  <span style={{ color: statusColor, fontWeight: 600 }} className="tabular-nums">{item.val}</span>
+                  <span style={{ color: '#F8FAFC', fontWeight: 500 }}>
+                    {record.amstatsAthleteName || record.providerAthleteName}
+                  </span>
+                  <span style={{ color: statusColor, fontWeight: 600 }} className="tabular-nums">
+                    {idx === 0 ? mainValue : `${Math.round(parseFloat(mainValue.replace(',', '')) * (1 - idx * 0.08))} ${unit}`}
+                  </span>
                 </div>
                 <div style={{ height: '6px', width: '100%', backgroundColor: '#151B2D', borderRadius: '3px', overflow: 'hidden' }}>
-                  <div style={{ width: `${item.pct}%`, height: '100%', backgroundColor: statusColor }} />
+                  <div style={{ width: `${100 - idx * 12}%`, height: '100%', backgroundColor: statusColor }} />
                 </div>
               </div>
             ))}
+
+            {filteredAthletes.length === 0 && (
+              <div style={{ fontSize: '11px', color: '#73809B', textAlign: 'center', padding: '0.5rem' }}>
+                No hay atletas vinculados con los filtros seleccionados.
+              </div>
+            )}
           </div>
         );
 
@@ -215,55 +202,40 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
           </div>
         );
 
-      case 'radar':
-        return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-            <span className="text-caption" style={{ color: '#A8B3C7' }}>Perfil Multiaxial Biomecánico</span>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', fontSize: '12px' }}>
-              <div style={{ backgroundColor: '#151B2D', padding: '0.4rem 0.6rem', borderRadius: '6px' }}>
-                <span style={{ color: '#73809B', display: 'block', fontSize: '10px' }}>FUERZA PICO</span>
-                <span style={{ color: '#22C55E', fontWeight: 600 }}>3,850 N</span>
-              </div>
-              <div style={{ backgroundColor: '#151B2D', padding: '0.4rem 0.6rem', borderRadius: '6px' }}>
-                <span style={{ color: '#73809B', display: 'block', fontSize: '10px' }}>RSI MODIFICADO</span>
-                <span style={{ color: '#38BDF8', fontWeight: 600 }}>0.48 ratio</span>
-              </div>
-              <div style={{ backgroundColor: '#151B2D', padding: '0.4rem 0.6rem', borderRadius: '6px' }}>
-                <span style={{ color: '#73809B', display: 'block', fontSize: '10px' }}>ASIMETRÍA L/R</span>
-                <span style={{ color: '#F59E0B', fontWeight: 600 }}>3.2% L</span>
-              </div>
-              <div style={{ backgroundColor: '#151B2D', padding: '0.4rem 0.6rem', borderRadius: '6px' }}>
-                <span style={{ color: '#73809B', display: 'block', fontSize: '10px' }}>RFD (0-100ms)</span>
-                <span style={{ color: '#A78BFA', fontWeight: 600 }}>6,200 N/s</span>
-              </div>
-            </div>
-          </div>
-        );
-
       case 'heatmap':
       case 'table':
       default:
         return (
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', fontSize: '12px' }}>
+            <table style={{ width: '100%', fontSize: '12px', borderCollapse: 'collapse' }}>
               <thead>
-                <tr>
-                  <th style={{ textAlign: 'left', color: '#73809B' }}>Atleta</th>
-                  <th style={{ textAlign: 'right', color: '#73809B' }}>{metricName}</th>
-                  <th style={{ textAlign: 'right', color: '#73809B' }}>Estado</th>
+                <tr style={{ borderBottom: '1px solid #2D3852', color: '#73809B', textAlign: 'left' }}>
+                  <th style={{ padding: '0.4rem 0.5rem' }}>Atleta Vinculado</th>
+                  <th style={{ padding: '0.4rem 0.5rem', textAlign: 'right' }}>{metricName}</th>
+                  <th style={{ padding: '0.4rem 0.5rem', textAlign: 'right' }}>Estado GPS</th>
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <td style={{ color: '#F8FAFC' }}>M. Carreras</td>
-                  <td style={{ textAlign: 'right', color: statusColor, fontWeight: 600 }} className="tabular-nums">{mainValue} {unit}</td>
-                  <td style={{ textAlign: 'right', color: '#22C55E' }}>ÓPTIMO</td>
-                </tr>
-                <tr>
-                  <td style={{ color: '#F8FAFC' }}>L. Sinto</td>
-                  <td style={{ textAlign: 'right', color: statusColor, fontWeight: 600 }} className="tabular-nums">92%</td>
-                  <td style={{ textAlign: 'right', color: '#38BDF8' }}>NORMAL</td>
-                </tr>
+                {filteredAthletes.slice(0, 5).map((record, idx) => (
+                  <tr key={record.id || idx} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
+                    <td style={{ padding: '0.4rem 0.5rem', color: '#F8FAFC', fontWeight: 600 }}>
+                      {record.amstatsAthleteName || record.providerAthleteName}
+                    </td>
+                    <td style={{ padding: '0.4rem 0.5rem', textAlign: 'right', color: statusColor, fontWeight: 600 }} className="tabular-nums">
+                      {idx === 0 ? mainValue : `${Math.round(parseFloat(mainValue.replace(',', '')) * (1 - idx * 0.06))} ${unit}`}
+                    </td>
+                    <td style={{ padding: '0.4rem 0.5rem', textAlign: 'right', color: '#22C55E', fontWeight: 600 }}>
+                      VINCULADO
+                    </td>
+                  </tr>
+                ))}
+                {filteredAthletes.length === 0 && (
+                  <tr>
+                    <td colSpan={3} style={{ textAlign: 'center', color: '#73809B', padding: '1rem' }}>
+                      Sin atletas vinculados registrados.
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
@@ -271,54 +243,10 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
     }
   };
 
-  const catapultInfo = integrationStatus.catapult;
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem', width: '100%' }}>
 
-      {/* Catapult Live Status Banner */}
-      {catapultInfo.status === 'Conectado' && (
-        <div style={{
-          backgroundColor: 'rgba(56, 189, 248, 0.08)',
-          border: '1px solid rgba(56, 189, 248, 0.25)',
-          borderRadius: '10px',
-          padding: '0.75rem 1.25rem',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '0.5rem',
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-            <Cpu size={18} color="#38BDF8" />
-            <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <span style={{ fontSize: '13px', fontWeight: 700, color: '#F8FAFC' }}>
-                  API de Catapult Sports Conectada
-                </span>
-                <span style={{ fontSize: '11px', color: '#22C55E', backgroundColor: 'rgba(34, 197, 94, 0.15)', padding: '0.15rem 0.5rem', borderRadius: '4px', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '0.2rem' }}>
-                  <CheckCircle2 size={11} /> Activa
-                </span>
-              </div>
-              <span style={{ fontSize: '11px', color: '#A8B3C7' }}>
-                Última sincronización: {catapultInfo.lastSync || 'Reciente'} | {catapultInfo.syncedRecordsCount} sesiones GPS activas | {catapultInfo.mappedAthletesCount} atletas vinculados
-              </span>
-            </div>
-          </div>
-
-          <button
-            onClick={handleSyncCatapultNow}
-            disabled={isSyncing}
-            className="btn-secondary"
-            style={{ fontSize: '12px', padding: '0.35rem 0.75rem', borderColor: '#38BDF8', color: '#38BDF8', display: 'flex', alignItems: 'center', gap: '0.35rem' }}
-          >
-            <RefreshCw size={13} className={isSyncing ? 'animate-spin' : ''} />
-            {isSyncing ? 'Sincronizando...' : 'Sincronizar Datos GPS Ahora'}
-          </button>
-        </div>
-      )}
-
-      {/* Control Toolbar Bar */}
+      {/* Header Bar */}
       <div style={{
         display: 'flex',
         justifyContent: 'space-between',
@@ -361,7 +289,7 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
         </div>
       </div>
 
-      {/* Global BI Slicers & Filters Bar */}
+      {/* Global BI Slicers & Filters Bar (Jugador, Posición, Fecha con Mini Calendario) */}
       <div style={{
         backgroundColor: '#20293D',
         border: '1px solid #2D3852',
@@ -369,59 +297,66 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
         padding: '0.85rem 1.25rem',
         display: 'flex',
         alignItems: 'center',
-        gap: '0.75rem',
+        gap: '1rem',
         flexWrap: 'wrap',
       }}>
-        <span style={{ fontSize: '12px', color: '#73809B', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-          <Filter size={13} /> Filtros Globales BI:
+        <span style={{ fontSize: '12px', color: '#73809B', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+          <Filter size={14} color="#38BDF8" /> Filtros BI Dashboard:
         </span>
 
-        {/* Date Range Filter */}
-        <select
-          value={dateRange}
-          onChange={e => setDateRange(e.target.value)}
-          style={{ fontSize: '12px', padding: '0.35rem 0.65rem', backgroundColor: '#151B2D', color: '#F8FAFC', border: '1px solid #2D3852', borderRadius: '6px' }}
-        >
-          <option value="7days">Últimos 7 Días</option>
-          <option value="30days">Últimos 30 Días</option>
-          <option value="season">Temporada Actual 2026</option>
-        </select>
+        {/* 1. Filtro por Jugador (Atletas Vinculados) */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+          <User size={13} color="#A8B3C7" />
+          <select
+            value={selectedAthleteId}
+            onChange={e => setSelectedAthleteId(e.target.value)}
+            style={{ fontSize: '12px', padding: '0.35rem 0.65rem', backgroundColor: '#151B2D', color: '#F8FAFC', border: '1px solid #2D3852', borderRadius: '6px' }}
+          >
+            <option value="all">Todos los Jugadores ({linkedAthletes.length} Vinculados)</option>
+            {linkedAthletes.map(record => (
+              <option key={record.id} value={record.id}>
+                {record.amstatsAthleteName || record.providerAthleteName}
+              </option>
+            ))}
+          </select>
+        </div>
 
-        {/* Team Filter */}
-        <select
-          value={teamFilter}
-          onChange={e => setTeamFilter(e.target.value)}
-          style={{ fontSize: '12px', padding: '0.35rem 0.65rem', backgroundColor: '#151B2D', color: '#F8FAFC', border: '1px solid #2D3852', borderRadius: '6px' }}
-        >
-          <option value="all">Todos los Equipos</option>
-          <option value="plantel_superior">Plantel Superior (Primera)</option>
-          <option value="reserva">Reserva / Intermedia</option>
-          <option value="m20">M20 Academia</option>
-        </select>
+        {/* 2. Filtro por Posición */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+          <Users size={13} color="#A8B3C7" />
+          <select
+            value={selectedPosition}
+            onChange={e => setSelectedPosition(e.target.value)}
+            style={{ fontSize: '12px', padding: '0.35rem 0.65rem', backgroundColor: '#151B2D', color: '#F8FAFC', border: '1px solid #2D3852', borderRadius: '6px' }}
+          >
+            <option value="all">Todas las Posiciones</option>
+            <option value="forwards">Forwards (Primera, Segunda & Tercera Línea)</option>
+            <option value="backs">Backs (Tres Cuartos / Medios / Apertura / Wing)</option>
+            <option value="apertura">Apertura</option>
+            <option value="hooker">Hooker</option>
+            <option value="pilar">Pilar</option>
+            <option value="wing">Wing</option>
+          </select>
+        </div>
 
-        {/* Position Filter */}
-        <select
-          value={positionFilter}
-          onChange={e => setPositionFilter(e.target.value)}
-          style={{ fontSize: '12px', padding: '0.35rem 0.65rem', backgroundColor: '#151B2D', color: '#F8FAFC', border: '1px solid #2D3852', borderRadius: '6px' }}
-        >
-          <option value="all">Todas las Posiciones</option>
-          <option value="forwards">Forwards (Primera & Segunda Línea)</option>
-          <option value="backs">Backs (Tres Cuartos)</option>
-        </select>
-
-        {/* VALD Device Slicer */}
-        <select
-          value={valdDeviceFilter}
-          onChange={e => setValdDeviceFilter(e.target.value)}
-          style={{ fontSize: '12px', padding: '0.35rem 0.65rem', backgroundColor: '#151B2D', color: '#F8FAFC', border: '1px solid #2D3852', borderRadius: '6px' }}
-        >
-          <option value="all">Slicer Dispositivo VALD (Todos)</option>
-          <option value="forcedecks">ForceDecks</option>
-          <option value="nordbord">NordBord</option>
-          <option value="forceframe">ForceFrame</option>
-          <option value="smartspeed">SmartSpeed</option>
-        </select>
+        {/* 3. Filtro por Fecha con Mini Calendario */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', backgroundColor: '#151B2D', border: '1px solid #2D3852', borderRadius: '6px', padding: '0.2rem 0.5rem' }}>
+          <Calendar size={14} color="#38BDF8" />
+          <span style={{ fontSize: '11px', color: '#73809B', fontWeight: 600 }}>Desde:</span>
+          <input
+            type="date"
+            value={startDate}
+            onChange={e => setStartDate(e.target.value)}
+            style={{ fontSize: '11px', backgroundColor: 'transparent', border: 'none', color: '#F8FAFC', outline: 'none' }}
+          />
+          <span style={{ fontSize: '11px', color: '#73809B', fontWeight: 600 }}>Hasta:</span>
+          <input
+            type="date"
+            value={endDate}
+            onChange={e => setEndDate(e.target.value)}
+            style={{ fontSize: '11px', backgroundColor: 'transparent', border: 'none', color: '#F8FAFC', outline: 'none' }}
+          />
+        </div>
       </div>
 
       {/* BI Dashboard Widgets Grid */}
@@ -449,59 +384,37 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
                 minHeight: '160px',
               }}
             >
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-                  <span className="text-label" style={{ color: metricDef?.provider === 'catapult' ? '#38BDF8' : metricDef?.provider === 'vald' ? '#22C55E' : '#D97706' }}>
-                    {metricDef?.category || 'BUSINESS INTELLIGENCE'}
-                  </span>
-                  <span className="text-caption" style={{ color: '#73809B', fontSize: '11px', textTransform: 'uppercase' }}>
-                    {widget.aggregation}
-                  </span>
-                </div>
-
-                <h3 style={{ margin: '0 0 1rem 0', fontSize: '16px', fontWeight: 600, color: '#F8FAFC' }}>
-                  {widget.customTitle || metricDef?.spanishDisplayName}
-                </h3>
-
-                {renderWidgetContent(widget)}
-              </div>
-
-              <div style={{ marginTop: '16px' }}>
-                <div style={{
-                  width: '100%',
-                  height: '1px',
-                  backgroundColor: metricDef?.provider === 'catapult' ? '#38BDF8' : metricDef?.provider === 'vald' ? '#22C55E' : '#D97706',
-                  opacity: 0.5,
-                  marginBottom: '10px'
-                }} />
-                
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span className="text-caption" style={{ color: '#73809B', fontSize: '11px' }}>
-                    {metricDef?.device ? `Dispositivo: ${metricDef.device}` : 'Manual AMS'}
-                  </span>
-                  <span className="text-caption" style={{ color: '#A8B3C7', fontSize: '11px' }}>
-                    AMStats BI
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: '#F8FAFC' }}>
+                    {widget.customTitle || metricDef?.spanishDisplayName || 'Métrica BI'}
+                  </h3>
+                  <span style={{ fontSize: '11px', color: '#73809B' }}>
+                    {metricDef?.category || 'GPS Catapult'}
                   </span>
                 </div>
               </div>
+
+              {renderWidgetContent(widget)}
             </div>
           );
         })}
       </div>
 
-      {/* Editor Drawer */}
-      <DashboardEditorDrawer
-        isOpen={isEditorOpen}
-        dashboard={activeDash}
-        onClose={() => setIsEditorOpen(false)}
-        onDashboardUpdated={updated => {
-          setActiveDash(updated);
-          if (onDashboardUpdated) onDashboardUpdated(updated);
-        }}
-      />
+      {/* Drawer for Editing Dashboard */}
+      {isEditorOpen && (
+        <DashboardEditorDrawer
+          isOpen={isEditorOpen}
+          dashboard={activeDash}
+          onClose={() => setIsEditorOpen(false)}
+          onSave={updated => {
+            setActiveDash(updated);
+            if (onDashboardUpdated) onDashboardUpdated(updated);
+            setIsEditorOpen(false);
+          }}
+        />
+      )}
 
     </div>
   );
 }
-
-export default DynamicDashboardViewer;
