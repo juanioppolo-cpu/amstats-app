@@ -48,7 +48,7 @@ export function IntegrationDrawer({ isOpen, provider, onClose, onStateChange }: 
   }, []);
 
   // Catapult State
-  const [catapultUrl, setCatapultUrl] = useState('https://api.catapultsports.com/v2');
+  const [catapultUrl, setCatapultUrl] = useState('https://connect-us.catapultsports.com/api/v6');
   const [catapultToken, setCatapultToken] = useState('cat_token_live_98437291823');
   const [catapultOrgId, setCatapultOrgId] = useState('ORG-7782-AMS');
   const [catapultRegion, setCatapultRegion] = useState<'US' | 'EU' | 'APAC' | 'Global'>('Global');

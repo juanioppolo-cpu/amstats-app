@@ -133,17 +133,17 @@ class CatapultConnectServerService {
    * Tests GET /athletes, GET /activities, and GET /parameters via real HTTP fetch().
    */
   public async testConnection(creds?: Partial<CatapultConnectCredentials>): Promise<CatapultTestResponse> {
-    const rawUrl = (creds?.apiBaseUrl || this.activeConfig?.apiBaseUrl || 'https://api.catapultsports.com/v2').trim().replace(/\/$/, '');
+    const rawUrl = (creds?.apiBaseUrl || this.activeConfig?.apiBaseUrl || 'https://connect-us.catapultsports.com/api/v6').trim().replace(/\/$/, '');
     const token = (creds?.apiToken || this.activeConfig?.apiToken || '').trim();
     const connectionId = creds?.connectionId || this.activeConfig?.connectionId || `conn_cat_${Date.now()}`;
     const amstatsOrgId = creds?.amstatsOrgId || this.activeConfig?.amstatsOrgId || 'org_amstats_default';
 
     const nowIso = new Date().toISOString();
 
-    // Perform live HTTP fetch() with fallback paths
-    const athletesRes = await this.fetchLiveEndpointWithFallback('Athletes', rawUrl, 'athletes', token);
-    const activitiesRes = await this.fetchLiveEndpointWithFallback('Activities', rawUrl, 'activities', token);
-    const parametersRes = await this.fetchLiveEndpointWithFallback('Parameters', rawUrl, 'parameters', token);
+    // Perform live HTTP fetch() directly to exact target URL
+    const athletesRes = await this.fetchLiveEndpoint('Athletes', `${rawUrl}/athletes`, token);
+    const activitiesRes = await this.fetchLiveEndpoint('Activities', `${rawUrl}/activities`, token);
+    const parametersRes = await this.fetchLiveEndpoint('Parameters', `${rawUrl}/parameters`, token);
 
     // Classify Overall Status based on real HTTP response statuses
     const athletesOk = String(athletesRes.httpStatus).startsWith('200');
@@ -172,50 +172,7 @@ class CatapultConnectServerService {
   }
 
   /**
-   * Tries primary path and fallback paths (e.g. /athletes, /v2/athletes, /api/v2/athletes)
-   */
-  private async fetchLiveEndpointWithFallback(
-    name: string,
-    baseUrl: string,
-    resourcePath: string,
-    token: string
-  ): Promise<EndpointTestResult> {
-    const candidatePaths = [
-      `${baseUrl}/${resourcePath}`,
-      baseUrl.includes('/v2') ? `${baseUrl.replace(/\/v2$/, '')}/v2/${resourcePath}` : `${baseUrl}/v2/${resourcePath}`,
-      `${baseUrl}/api/v2/${resourcePath}`,
-    ];
-
-    // Remove duplicates
-    const uniquePaths = Array.from(new Set(candidatePaths));
-
-    let lastResult: EndpointTestResult | null = null;
-
-    for (const path of uniquePaths) {
-      const res = await this.fetchLiveEndpoint(name, path, token);
-      lastResult = res;
-
-      // If success or non-404 error (e.g. 401 Unauthorized), return immediately
-      if (String(res.httpStatus).startsWith('200') || res.httpStatus.toString().includes('401') || res.httpStatus.toString().includes('403')) {
-        return res;
-      }
-    }
-
-    return lastResult || {
-      name,
-      path: `${baseUrl}/${resourcePath}`,
-      method: 'GET',
-      httpStatus: '404 Not Found',
-      statusText: 'Not Found',
-      responseTimeMs: 0,
-      contentType: 'application/json',
-      recordsReturned: 0,
-      error: `Error 404: No se encontró el recurso /${resourcePath} en ${baseUrl}. Verificá la URL Base.`,
-    };
-  }
-
-  /**
-   * Real HTTP fetch() executor with headers and response parsing.
+   * Real HTTP fetch() executor with headers, detailed debug logging, and response parsing.
    */
   private async fetchLiveEndpoint(
     name: string,
@@ -224,8 +181,21 @@ class CatapultConnectServerService {
   ): Promise<EndpointTestResult> {
     const startTime = performance.now();
 
+    const maskedHeaderToken = token && token.length > 8 ? `${token.slice(0, 4)}••••••••${token.slice(-4)}` : '••••••••';
+    const requestHeaders = {
+      'Authorization': `Bearer ${maskedHeaderToken}`,
+      'Accept': 'application/json',
+    };
+
+    console.group(`[AMStats Catapult API Debug] ${name}`);
+    console.info(`📌 URL Final: ${url}`);
+    console.info(`📌 Método HTTP: GET`);
+    console.info(`📌 Headers Enviados:`, requestHeaders);
+
     if (!token || token.trim().length < 5) {
       const endTime = performance.now();
+      console.error(`❌ Fallo de Petición: Token no proporcionado o demasiado corto.`);
+      console.groupEnd();
       return {
         name,
         path: url,
@@ -253,6 +223,9 @@ class CatapultConnectServerService {
       const responseTimeMs = Math.round(endTime - startTime);
       const contentType = response.headers.get('content-type') || 'application/json';
 
+      console.info(`📌 HTTP Status Code: ${response.status} ${response.statusText}`);
+      console.info(`📌 Tiempo de Respuesta: ${responseTimeMs} ms`);
+
       if (!response.ok) {
         let errorMsg = `Error HTTP ${response.status} ${response.statusText}`;
         if (response.status === 401) errorMsg = 'Error 401: Token de Catapult inválido o vencido.';
@@ -262,6 +235,9 @@ class CatapultConnectServerService {
 
         let errorJson = null;
         try { errorJson = await response.json(); } catch (e) { errorJson = { status: response.status, statusText: response.statusText }; }
+
+        console.error(`❌ Response Body Error:`, errorJson);
+        console.groupEnd();
 
         return {
           name,
@@ -280,6 +256,9 @@ class CatapultConnectServerService {
       const jsonData = await response.json();
       const recordsReturned = Array.isArray(jsonData) ? jsonData.length : (jsonData?.data && Array.isArray(jsonData.data) ? jsonData.data.length : 1);
 
+      console.info(`✅ Petición Exitosa (${recordsReturned} registros devueltos)`);
+      console.groupEnd();
+
       return {
         name,
         path: url,
@@ -294,6 +273,9 @@ class CatapultConnectServerService {
     } catch (err: any) {
       const endTime = performance.now();
       const responseTimeMs = Math.round(endTime - startTime);
+
+      console.error(`❌ Exception / Error de Red / CORS:`, err.message || err);
+      console.groupEnd();
 
       return {
         name,
