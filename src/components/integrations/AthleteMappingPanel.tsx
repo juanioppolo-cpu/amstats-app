@@ -10,9 +10,12 @@ import {
   UserPlus,
   ShieldAlert,
   Sparkles,
+  Terminal,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { athleteMappingService } from '@/services/athleteMappingService';
-import type { AthleteMappingRecord } from '@/services/athleteMappingService';
+import type { AthleteMappingRecord, SyncApiDiagnostics } from '@/services/athleteMappingService';
 import { toast } from 'sonner';
 
 interface AthleteMappingPanelProps {
@@ -22,13 +25,18 @@ interface AthleteMappingPanelProps {
 
 export function AthleteMappingPanel({ provider, amstatsAthletes }: AthleteMappingPanelProps) {
   const [mappings, setMappings] = useState<AthleteMappingRecord[]>([]);
+  const [diagnostics, setDiagnostics] = useState<SyncApiDiagnostics | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [isSyncing, setIsSyncing] = useState(false);
+  const [showDiagnostics, setShowDiagnostics] = useState(true);
 
   const loadMappingsData = () => {
     const list = athleteMappingService.getMappings(provider);
+    const diag = athleteMappingService.getDiagnostics(provider);
     setMappings(list);
+    setDiagnostics(diag);
   };
 
   useEffect(() => {
@@ -37,16 +45,21 @@ export function AthleteMappingPanel({ provider, amstatsAthletes }: AthleteMappin
 
   const handleSyncAthletes = async () => {
     setIsSyncing(true);
-    toast.info(`Consultando catálogo de atletas de ${provider.toUpperCase()} y ejecutando algoritmo de coincidencia...`);
-    await new Promise(res => setTimeout(res, 800));
+    setErrorMessage(null);
+    toast.info(`Consultando API de ${provider.toUpperCase()} y ejecutando algoritmo de coincidencia...`);
 
     const res = await athleteMappingService.syncProviderAthletes(provider, amstatsAthletes);
     setIsSyncing(false);
     loadMappingsData();
 
-    toast.success(
-      `Sincronización de atletas finalizada: ${res.autoLinkedCount} vinculados automáticamente, ${res.pendingReviewCount} en revisión.`
-    );
+    if (!res.success) {
+      setErrorMessage(res.errorMessage || 'No fue posible obtener los atletas del proveedor.');
+      toast.error('Error de sincronización con la API de ' + provider.toUpperCase());
+    } else {
+      toast.success(
+        `Sincronización finalizada: ${res.autoLinkedCount} vinculados automáticamente, ${res.pendingReviewCount} en revisión.`
+      );
+    }
   };
 
   const handleApproveLink = (record: AthleteMappingRecord) => {
@@ -151,7 +164,7 @@ export function AthleteMappingPanel({ provider, amstatsAthletes }: AthleteMappin
             Mapeo de Atletas ({provider.toUpperCase()})
           </h3>
           <span style={{ fontSize: '12px', color: '#A8B3C7', marginTop: '0.2rem', display: 'block' }}>
-            Vinculación agnóstica de identidades entre {provider.toUpperCase()} y la base de atletas de AMStats.
+            Vinculación directa de identidades entre {provider.toUpperCase()} y la base de atletas de AMStats.
           </span>
         </div>
 
@@ -165,6 +178,112 @@ export function AthleteMappingPanel({ provider, amstatsAthletes }: AthleteMappin
           {isSyncing ? 'Sincronizando Atletas...' : 'Sincronizar Atletas'}
         </button>
       </div>
+
+      {/* Error Alert Box */}
+      {errorMessage && (
+        <div style={{
+          backgroundColor: 'rgba(239, 68, 68, 0.1)',
+          border: '1px solid rgba(239, 68, 68, 0.3)',
+          borderRadius: '10px',
+          padding: '1rem 1.25rem',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '1rem',
+        }}>
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem' }}>
+            <AlertTriangle size={20} color="#EF4444" style={{ flexShrink: 0, marginTop: '2px' }} />
+            <div>
+              <h4 style={{ margin: 0, fontSize: '14px', fontWeight: 700, color: '#EF4444' }}>
+                Error de Obtención de Atletas
+              </h4>
+              <p style={{ margin: '0.25rem 0 0', fontSize: '12px', color: '#F8FAFC' }}>
+                {errorMessage}
+              </p>
+              {diagnostics && (
+                <div style={{ fontSize: '11px', color: '#A8B3C7', marginTop: '0.4rem', fontFamily: 'monospace' }}>
+                  Endpoint: {diagnostics.endpointUsed} | Status: {diagnostics.httpStatus} | Org ID: {diagnostics.organizationId}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <button
+            onClick={handleSyncAthletes}
+            disabled={isSyncing}
+            className="btn-secondary"
+            style={{ fontSize: '12px', padding: '0.4rem 0.85rem', borderColor: '#EF4444', color: '#EF4444', display: 'flex', alignItems: 'center', gap: '0.35rem' }}
+          >
+            <RefreshCw size={13} className={isSyncing ? 'animate-spin' : ''} />
+            Reintentar sincronización
+          </button>
+        </div>
+      )}
+
+      {/* Diagnostics Drawer Banner */}
+      {diagnostics && (
+        <div style={{ backgroundColor: '#151B2D', border: '1px solid #2D3852', borderRadius: '10px', overflow: 'hidden' }}>
+          <button
+            onClick={() => setShowDiagnostics(!showDiagnostics)}
+            style={{
+              width: '100%',
+              padding: '0.65rem 1rem',
+              backgroundColor: '#1C2438',
+              border: 'none',
+              color: '#A8B3C7',
+              fontSize: '12px',
+              fontWeight: 600,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              cursor: 'pointer',
+            }}
+          >
+            <span style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+              <Terminal size={14} color="#38BDF8" /> Diagnóstico de API Server ({provider.toUpperCase()})
+            </span>
+            {showDiagnostics ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+          </button>
+
+          {showDiagnostics && (
+            <div style={{ padding: '0.85rem 1rem', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem', fontSize: '11px' }}>
+              <div>
+                <span style={{ color: '#73809B', display: 'block' }}>ORGANIZATION ID:</span>
+                <span style={{ color: '#F8FAFC', fontWeight: 600, fontFamily: 'monospace' }}>{diagnostics.organizationId}</span>
+              </div>
+              <div>
+                <span style={{ color: '#73809B', display: 'block' }}>API BASE URL / REGIÓN:</span>
+                <span style={{ color: '#F8FAFC', fontWeight: 600, fontFamily: 'monospace' }}>{diagnostics.apiUrl} ({diagnostics.region})</span>
+              </div>
+              <div>
+                <span style={{ color: '#73809B', display: 'block' }}>ENDPOINT UTILIZADO:</span>
+                <span style={{ color: '#38BDF8', fontWeight: 600, fontFamily: 'monospace' }}>{diagnostics.endpointUsed}</span>
+              </div>
+              <div>
+                <span style={{ color: '#73809B', display: 'block' }}>ESTADO HTTP DE RESPUESTA:</span>
+                <span style={{ color: String(diagnostics.httpStatus).includes('200') ? '#22C55E' : '#EF4444', fontWeight: 700 }}>{diagnostics.httpStatus}</span>
+              </div>
+              <div>
+                <span style={{ color: '#73809B', display: 'block' }}>ATLETAS DEVUELTOS POR CATAPULT:</span>
+                <span style={{ color: '#F8FAFC', fontWeight: 700 }}>{diagnostics.athletesReturned}</span>
+              </div>
+              <div>
+                <span style={{ color: '#73809B', display: 'block' }}>REGISTROS MOCK DETECTADOS:</span>
+                <span style={{ color: diagnostics.mockRecordsDetected === 0 ? '#22C55E' : '#EF4444', fontWeight: 700 }}>{diagnostics.mockRecordsDetected}</span>
+              </div>
+              <div>
+                <span style={{ color: '#73809B', display: 'block' }}>TOKEN DE ACCESO:</span>
+                <span style={{ color: '#A8B3C7', fontFamily: 'monospace' }}>{diagnostics.maskedToken}</span>
+              </div>
+              <div>
+                <span style={{ color: '#73809B', display: 'block' }}>ÚLTIMA SINCRONIZACIÓN:</span>
+                <span style={{ color: '#A8B3C7' }}>{new Date(diagnostics.lastSyncDate).toLocaleTimeString()}</span>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* KPI Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem' }}>
@@ -334,7 +453,7 @@ export function AthleteMappingPanel({ provider, amstatsAthletes }: AthleteMappin
               <tr>
                 <td colSpan={5} style={{ textAlign: 'center', padding: '2rem', color: '#73809B' }}>
                   {mappings.length === 0
-                    ? `Hacé clic en "Sincronizar Atletas" para consultar la lista de ${provider.toUpperCase()} y ejecutar el mapeo automático.`
+                    ? `Hacé clic en "Sincronizar Atletas" para consultar la lista de ${provider.toUpperCase()} y ejecutar el mapeo de la API en vivo.`
                     : 'No se encontraron atletas mapeados con los filtros seleccionados.'}
                 </td>
               </tr>
