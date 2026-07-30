@@ -13,6 +13,7 @@
  */
 
 import { syncQueueService } from './syncQueueService';
+import { catapultConnectServer } from './catapultConnectServerService';
 
 export type ConnectionStatus =
   | 'Desconectado'
@@ -201,41 +202,36 @@ class IntegrationsBackendAdapter {
     this.addLog({
       provider: 'catapult',
       type: 'test',
-      message: 'Probando conexión con API de Catapult Sports...',
+      message: 'Probando conexión HTTP en vivo con la API de Catapult Sports...',
       status: 'info',
     });
 
-    // Simulate network API verification
-    await new Promise(res => setTimeout(res, 900));
+    const testRes = await catapultConnectServer.testConnection({
+      apiBaseUrl: credentials.apiUrl,
+      apiToken: credentials.accessToken,
+      region: credentials.region,
+      amstatsOrgId: credentials.organizationId || 'org_amstats_default',
+    });
 
-    if (!credentials.accessToken || credentials.accessToken.length < 5) {
+    if (testRes.overallStatus === 'CONNECTION FAILED') {
+      const firstErr = testRes.endpoints.athletes.error || testRes.endpoints.activities.error || 'Error de autenticación o URL en la API de Catapult.';
       this.addLog({
         provider: 'catapult',
         type: 'test',
-        message: 'Fallo de autenticación: Access token inválido o incompleto.',
+        message: `Fallo de conexión real: ${firstErr}`,
         status: 'error',
       });
-      return { success: false, message: 'Token de acceso inválido para Catapult Sports.' };
-    }
-
-    if (!credentials.organizationId) {
-      this.addLog({
-        provider: 'catapult',
-        type: 'test',
-        message: 'Fallo de autenticación: Organization ID requerido.',
-        status: 'error',
-      });
-      return { success: false, message: 'Se requiere Organization ID válido.' };
+      return { success: false, message: firstErr };
     }
 
     this.addLog({
       provider: 'catapult',
       type: 'test',
-      message: 'Conexión verificada exitosamente con Catapult API Server.',
+      message: `Conexión verificada exitosamente (${testRes.overallStatus}). Endpoints /athletes, /activities y /parameters accesibles.`,
       status: 'success',
     });
 
-    return { success: true, message: 'Conexión exitosa con Catapult Sports API.' };
+    return { success: true, message: `Conexión exitosa en vivo con Catapult API (${testRes.overallStatus}).` };
   }
 
   public async connectCatapult(credentials: CatapultCredentials): Promise<{ success: boolean; message: string }> {
@@ -250,14 +246,24 @@ class IntegrationsBackendAdapter {
     this.state.catapult.status = 'Conectado';
     this.saveState();
 
+    // Sync credentials to catapultConnectServer service
+    catapultConnectServer.saveConfig({
+      connectionId: `conn_cat_${Date.now()}`,
+      amstatsOrgId: credentials.organizationId || 'org_amstats_default',
+      apiBaseUrl: credentials.apiUrl,
+      apiToken: credentials.accessToken,
+      region: credentials.region,
+      updatedAt: new Date().toISOString(),
+    });
+
     this.addLog({
       provider: 'catapult',
       type: 'connect',
-      message: `Proveedor Catapult conectado exitosamente (Región ${credentials.region}, Org ID: ${credentials.organizationId}).`,
+      message: `Proveedor Catapult conectado exitosamente (API URL: ${credentials.apiUrl}).`,
       status: 'success',
     });
 
-    return { success: true, message: 'Catapult conectado y guardado correctamente.' };
+    return { success: true, message: 'Catapult conectado y sincronizado correctamente.' };
   }
 
   public async syncCatapult(): Promise<{ success: boolean; recordsSynced: number; message: string }> {

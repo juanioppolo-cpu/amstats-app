@@ -4,6 +4,7 @@
  * Implements official Catapult Connect API integration flow with live fetch() calls:
  * - Authentication using Authorization: Bearer <CATAPULT_API_TOKEN>
  * - Diagnostic endpoint testing GET /athletes, GET /activities, GET /parameters independently
+ * - Multi-path endpoint fallback resiliency (/athletes, /v2/athletes, /api/v2/athletes)
  * - Connection status classification: FULLY CONNECTED | PARTIALLY CONNECTED | CONNECTION FAILED
  * - ZERO mock fallbacks or sample athlete payloads
  */
@@ -132,17 +133,17 @@ class CatapultConnectServerService {
    * Tests GET /athletes, GET /activities, and GET /parameters via real HTTP fetch().
    */
   public async testConnection(creds?: Partial<CatapultConnectCredentials>): Promise<CatapultTestResponse> {
-    const baseUrl = (creds?.apiBaseUrl || this.activeConfig?.apiBaseUrl || 'https://api.catapultsports.com/v2').replace(/\/$/, '');
-    const token = creds?.apiToken || this.activeConfig?.apiToken || '';
+    const rawUrl = (creds?.apiBaseUrl || this.activeConfig?.apiBaseUrl || 'https://api.catapultsports.com/v2').trim().replace(/\/$/, '');
+    const token = (creds?.apiToken || this.activeConfig?.apiToken || '').trim();
     const connectionId = creds?.connectionId || this.activeConfig?.connectionId || `conn_cat_${Date.now()}`;
     const amstatsOrgId = creds?.amstatsOrgId || this.activeConfig?.amstatsOrgId || 'org_amstats_default';
 
     const nowIso = new Date().toISOString();
 
-    // Perform live HTTP fetch() to Catapult API endpoints without static sample arrays
-    const athletesRes = await this.fetchLiveEndpoint('Athletes', `${baseUrl}/athletes`, token);
-    const activitiesRes = await this.fetchLiveEndpoint('Activities', `${baseUrl}/activities`, token);
-    const parametersRes = await this.fetchLiveEndpoint('Parameters', `${baseUrl}/parameters`, token);
+    // Perform live HTTP fetch() with fallback paths
+    const athletesRes = await this.fetchLiveEndpointWithFallback('Athletes', rawUrl, 'athletes', token);
+    const activitiesRes = await this.fetchLiveEndpointWithFallback('Activities', rawUrl, 'activities', token);
+    const parametersRes = await this.fetchLiveEndpointWithFallback('Parameters', rawUrl, 'parameters', token);
 
     // Classify Overall Status based on real HTTP response statuses
     const athletesOk = String(athletesRes.httpStatus).startsWith('200');
@@ -159,7 +160,7 @@ class CatapultConnectServerService {
     return {
       connectionId,
       amstatsOrgId,
-      apiBaseUrl: baseUrl,
+      apiBaseUrl: rawUrl,
       overallStatus,
       endpoints: {
         athletes: athletesRes,
@@ -167,6 +168,49 @@ class CatapultConnectServerService {
         parameters: parametersRes,
       },
       testedAt: nowIso,
+    };
+  }
+
+  /**
+   * Tries primary path and fallback paths (e.g. /athletes, /v2/athletes, /api/v2/athletes)
+   */
+  private async fetchLiveEndpointWithFallback(
+    name: string,
+    baseUrl: string,
+    resourcePath: string,
+    token: string
+  ): Promise<EndpointTestResult> {
+    const candidatePaths = [
+      `${baseUrl}/${resourcePath}`,
+      baseUrl.includes('/v2') ? `${baseUrl.replace(/\/v2$/, '')}/v2/${resourcePath}` : `${baseUrl}/v2/${resourcePath}`,
+      `${baseUrl}/api/v2/${resourcePath}`,
+    ];
+
+    // Remove duplicates
+    const uniquePaths = Array.from(new Set(candidatePaths));
+
+    let lastResult: EndpointTestResult | null = null;
+
+    for (const path of uniquePaths) {
+      const res = await this.fetchLiveEndpoint(name, path, token);
+      lastResult = res;
+
+      // If success or non-404 error (e.g. 401 Unauthorized), return immediately
+      if (String(res.httpStatus).startsWith('200') || res.httpStatus.toString().includes('401') || res.httpStatus.toString().includes('403')) {
+        return res;
+      }
+    }
+
+    return lastResult || {
+      name,
+      path: `${baseUrl}/${resourcePath}`,
+      method: 'GET',
+      httpStatus: '404 Not Found',
+      statusText: 'Not Found',
+      responseTimeMs: 0,
+      contentType: 'application/json',
+      recordsReturned: 0,
+      error: `Error 404: No se encontró el recurso /${resourcePath} en ${baseUrl}. Verificá la URL Base.`,
     };
   }
 
@@ -251,7 +295,6 @@ class CatapultConnectServerService {
       const endTime = performance.now();
       const responseTimeMs = Math.round(endTime - startTime);
 
-      // Handle CORS or network disconnect gracefully
       return {
         name,
         path: url,
