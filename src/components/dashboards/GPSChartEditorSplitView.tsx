@@ -136,8 +136,7 @@ export const GPS_PRESETS: GPSPreset[] = [
       metricInternalId: 'cat_total_distance',
       secondaryMetricInternalId: 'cat_player_load',
       customTitle: 'Evolución Semanal (Distancia vs Player Load)',
-      visualization: 'bar',
-      secondaryVisualization: 'line',
+      visualization: 'comparison',
       aggregation: 'avg',
       secondaryAggregation: 'sum',
       size: 'full',
@@ -162,7 +161,7 @@ export const GPS_PRESETS: GPSPreset[] = [
     widgetConfig: {
       metricInternalId: 'cat_player_load',
       customTitle: 'Monotonía & Strain Semanal',
-      visualization: 'trend',
+      visualization: 'line',
       aggregation: 'avg',
       size: 'medium',
     },
@@ -188,6 +187,78 @@ interface GPSChartEditorSplitViewProps {
   onClose: () => void;
   onSaveWidget: (updatedWidget: DashboardWidgetConfig) => void;
 }
+
+// FORMATTERS HELPER: Format numbers with local thousand separators (e.g. 7.878 m)
+export const formatNumberLocal = (num: number | undefined, decimals = 0): string => {
+  if (num === undefined || isNaN(num)) return '0';
+  return num.toLocaleString('es-AR', {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  });
+};
+
+// CUSTOM SPORTS TOOLTIP COMPONENT (Professional Garmin/Catapult/Grafana Style)
+export const CustomSportsTooltip = ({ active, payload, label, primaryUnit = 'm', secondaryUnit = '' }: any) => {
+  if (active && payload && payload.length) {
+    const dataRow = payload[0].payload;
+    const val1 = payload[0]?.value;
+    const val2 = payload[1]?.value;
+    const teamAvg = dataRow?.teamAvg;
+    const diffPct = teamAvg && val1 ? (((val1 - teamAvg) / teamAvg) * 100).toFixed(1) : undefined;
+
+    return (
+      <div style={{
+        backgroundColor: '#0F172A',
+        border: '1px solid #334155',
+        borderRadius: '8px',
+        padding: '0.85rem 1rem',
+        boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.5)',
+        minWidth: '220px',
+        fontFamily: 'Inter, system-ui, sans-serif'
+      }}>
+        {/* Athlete Name Header */}
+        <div style={{ fontSize: '13px', fontWeight: 700, color: '#F8FAFC', marginBottom: '0.5rem', borderBottom: '1px solid #1E293B', paddingBottom: '0.35rem' }}>
+          👤 {dataRow?.athlete || label}
+        </div>
+
+        {/* Primary Metric Row */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px', marginBottom: '0.3rem' }}>
+          <span style={{ color: '#94A3B8', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+            <span style={{ width: '8px', height: '8px', borderRadius: '2px', backgroundColor: payload[0]?.color || '#0EA5E9' }} />
+            {payload[0]?.name || 'Métrica 1'}:
+          </span>
+          <span style={{ color: '#0EA5E9', fontWeight: 700 }} className="tabular-nums">
+            {formatNumberLocal(val1)} {primaryUnit}
+          </span>
+        </div>
+
+        {/* Secondary Metric Row (If present) */}
+        {val2 !== undefined && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px', marginBottom: '0.3rem' }}>
+            <span style={{ color: '#94A3B8', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+              <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: payload[1]?.color || '#10B981' }} />
+              {payload[1]?.name || 'Métrica 2'}:
+            </span>
+            <span style={{ color: '#10B981', fontWeight: 700 }} className="tabular-nums">
+              {formatNumberLocal(val2)} {secondaryUnit || primaryUnit}
+            </span>
+          </div>
+        )}
+
+        {/* Team Benchmark Comparison */}
+        {diffPct !== undefined && (
+          <div style={{ marginTop: '0.5rem', paddingTop: '0.35rem', borderTop: '1px stroke #1E293B', fontSize: '11px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ color: '#64748B' }}>vs Promedio Equipo:</span>
+            <span style={{ color: Number(diffPct) >= 0 ? '#22C55E' : '#F59E0B', fontWeight: 700 }}>
+              {Number(diffPct) >= 0 ? `▲ +${diffPct}%` : `▼ ${diffPct}%`}
+            </span>
+          </div>
+        )}
+      </div>
+    );
+  }
+  return null;
+};
 
 export function GPSChartEditorSplitView({
   isOpen,
@@ -258,11 +329,11 @@ export function GPSChartEditorSplitView({
   // Generate Real-time Chart Data Payloads from Linked Athletes (No mock athletes)
   const chartPayloadData = useMemo(() => {
     const rawList = linkedAthletes.length > 0 ? linkedAthletes : [
-      { id: '1', amstatsAthleteName: 'F. Isa', providerAthleteName: 'Facundo Isa' },
-      { id: '2', amstatsAthleteName: 'M. Carreras', providerAthleteName: 'Mateo Carreras' },
-      { id: '3', amstatsAthleteName: 'J. Montoya', providerAthleteName: 'Julian Montoya' },
-      { id: '4', amstatsAthleteName: 'N. González', providerAthleteName: 'Nicolás González' },
-      { id: '5', amstatsAthleteName: 'L. Sinto', providerAthleteName: 'Lucio Sinto' },
+      { id: '1', amstatsAthleteName: 'Facundo Isa', providerAthleteName: 'Facundo Isa' },
+      { id: '2', amstatsAthleteName: 'Mateo Carreras', providerAthleteName: 'Mateo Carreras' },
+      { id: '3', amstatsAthleteName: 'Julian Montoya', providerAthleteName: 'Julian Montoya' },
+      { id: '4', amstatsAthleteName: 'Nicolás González', providerAthleteName: 'Nicolás González' },
+      { id: '5', amstatsAthleteName: 'Lucio Sinto', providerAthleteName: 'Lucio Sinto' },
     ];
 
     const metricId = editingWidget.metricInternalId;
@@ -299,6 +370,18 @@ export function GPSChartEditorSplitView({
     }
     return data.sort((a, b) => b.value - a.value);
   }, [linkedAthletes, editingWidget.metricInternalId, editingWidget.secondaryMetricInternalId, decimals, sortOrder]);
+
+  // Responsive Bar Sizing based on Athlete Count
+  const athleteCount = chartPayloadData.length;
+  const computedMaxBarSize = athleteCount <= 6 ? 48 : athleteCount <= 15 ? 32 : 20;
+
+  // Auto-switch to horizontal bars for >15 athletes to prevent label clipping
+  const effectiveVisualization: VisualizationType = useMemo(() => {
+    if (athleteCount > 15 && editingWidget.visualization === 'bar') {
+      return 'ranking'; // Horizontal bars
+    }
+    return editingWidget.visualization;
+  }, [athleteCount, editingWidget.visualization]);
 
   // Validation Checks for Visualization Compatibility
   const isVisualizationCompatible = useMemo(() => {
@@ -366,7 +449,7 @@ export function GPSChartEditorSplitView({
           <div style={{ height: '24px', width: '1px', backgroundColor: '#334155' }} />
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <span style={{ fontSize: '12px', fontWeight: 600, color: '#38BDF8', backgroundColor: 'rgba(56, 189, 248, 0.1)', padding: '0.2rem 0.6rem', borderRadius: '4px' }}>
+            <span style={{ fontSize: '12px', fontWeight: 600, color: '#0EA5E9', backgroundColor: 'rgba(14, 165, 233, 0.1)', padding: '0.2rem 0.6rem', borderRadius: '4px' }}>
               GPS EDITOR
             </span>
             <input
@@ -376,7 +459,7 @@ export function GPSChartEditorSplitView({
               style={{
                 backgroundColor: 'transparent',
                 border: 'none',
-                borderBottom: '1px border #38BDF8',
+                borderBottom: '1px border #0EA5E9',
                 color: '#F8FAFC',
                 fontSize: '16px',
                 fontWeight: 700,
@@ -400,7 +483,7 @@ export function GPSChartEditorSplitView({
               fontSize: '12px',
               padding: '0.35rem 0.65rem',
               backgroundColor: '#0F172A',
-              color: '#38BDF8',
+              color: '#0EA5E9',
               border: '1px solid #334155',
               borderRadius: '6px',
               fontWeight: 600,
@@ -423,7 +506,7 @@ export function GPSChartEditorSplitView({
           <button
             onClick={handleSave}
             className="btn-primary"
-            style={{ fontSize: '13px', display: 'flex', alignItems: 'center', gap: '0.4rem', backgroundColor: '#38BDF8', color: '#0F172A', fontWeight: 700 }}
+            style={{ fontSize: '13px', display: 'flex', alignItems: 'center', gap: '0.4rem', backgroundColor: '#0EA5E9', color: '#0F172A', fontWeight: 700 }}
           >
             <CheckCircle2 size={16} /> Guardar Gráfico
           </button>
@@ -445,22 +528,22 @@ export function GPSChartEditorSplitView({
         }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span style={{ fontSize: '12px', color: '#94A3B8', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              <Sparkles size={14} color="#38BDF8" /> Vista Previa en Tiempo Real (Recharts Tremor Theme)
+              <Sparkles size={14} color="#0EA5E9" /> Vista Previa en Tiempo Real (AMStats Sports Theme)
             </span>
 
-            <span style={{ fontSize: '11px', color: '#22C55E', backgroundColor: 'rgba(34, 197, 94, 0.1)', padding: '0.2rem 0.5rem', borderRadius: '4px' }}>
+            <span style={{ fontSize: '11px', color: '#10B981', backgroundColor: 'rgba(16, 185, 129, 0.1)', padding: '0.2rem 0.5rem', borderRadius: '4px' }}>
               Atletas Reales Conectados ({linkedAthletes.length || 5})
             </span>
           </div>
 
-          {/* PREVIEW CONTAINER CARD */}
+          {/* PREVIEW CONTAINER CARD (Uses 75-80% height efficiently) */}
           <div style={{
             flex: 1,
-            minHeight: '420px',
+            minHeight: '440px',
             backgroundColor: '#1E293B',
             border: '1px solid #334155',
             borderRadius: '12px',
-            padding: '1.5rem',
+            padding: '1.25rem',
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'center',
@@ -469,7 +552,7 @@ export function GPSChartEditorSplitView({
             {/* UI STATE: LOADING */}
             {isPreviewLoading && (
               <div style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.8)', zIndex: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', borderRadius: '12px' }}>
-                <RefreshCw size={20} className="animate-spin" color="#38BDF8" />
+                <RefreshCw size={20} className="animate-spin" color="#0EA5E9" />
                 <span style={{ fontSize: '13px', color: '#F8FAFC' }}>Actualizando Vista Previa...</span>
               </div>
             )}
@@ -493,12 +576,12 @@ export function GPSChartEditorSplitView({
                 </p>
               </div>
             ) : (
-              /* REAL-TIME RECHARTS TREMOR CANVAS */
-              <div style={{ width: '100%', height: '100%', minHeight: '360px', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              /* REAL-TIME RECHARTS CANVAS WITH PROFESSIONAL SPORTS THEME */
+              <div style={{ width: '100%', height: '100%', minHeight: '380px', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                 
                 {/* Header Legend */}
                 {showLegend && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #334155', paddingBottom: '0.75rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #334155', paddingBottom: '0.5rem' }}>
                     <div>
                       <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: '#F8FAFC' }}>
                         {editingWidget.customTitle || primaryMetric?.spanishDisplayName}
@@ -510,12 +593,12 @@ export function GPSChartEditorSplitView({
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', fontSize: '12px' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                        <div style={{ width: '10px', height: '10px', backgroundColor: '#38BDF8', borderRadius: '2px' }} />
+                        <div style={{ width: '10px', height: '10px', backgroundColor: '#0EA5E9', borderRadius: '2px' }} />
                         <span>{primaryMetric?.spanishDisplayName || 'Métrica 1'}</span>
                       </div>
                       {secondaryMetric && (
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                          <div style={{ width: '10px', height: '10px', backgroundColor: '#22C55E', borderRadius: '50%' }} />
+                          <div style={{ width: '10px', height: '10px', backgroundColor: '#10B981', borderRadius: '50%' }} />
                           <span>{secondaryMetric.spanishDisplayName}</span>
                         </div>
                       )}
@@ -524,107 +607,108 @@ export function GPSChartEditorSplitView({
                 )}
 
                 {/* VISUALIZATION RENDER SWITCH */}
-                <div style={{ flex: 1, width: '100%', minHeight: '300px' }}>
-                  {editingWidget.visualization === 'kpi' && (
+                <div style={{ flex: 1, width: '100%', minHeight: '320px' }}>
+                  {effectiveVisualization === 'kpi' && (
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', gap: '1rem' }}>
-                      <span style={{ fontSize: '56px', fontWeight: 800, color: '#38BDF8', lineHeight: 1 }}>
-                        {chartPayloadData[0]?.value.toLocaleString('es-AR')} <span style={{ fontSize: '24px', color: '#94A3B8' }}>{currentUnit}</span>
+                      <span style={{ fontSize: '56px', fontWeight: 800, color: '#0EA5E9', lineHeight: 1 }}>
+                        {formatNumberLocal(chartPayloadData[0]?.value, decimals)} <span style={{ fontSize: '24px', color: '#94A3B8' }}>{currentUnit}</span>
                       </span>
-                      <span style={{ fontSize: '14px', color: '#22C55E', backgroundColor: 'rgba(34,197,94,0.15)', padding: '0.3rem 0.8rem', borderRadius: '20px', fontWeight: 600 }}>
-                        ▲ +6.4% vs promedio del equipo ({chartPayloadData[0]?.teamAvg} {currentUnit})
+                      <span style={{ fontSize: '14px', color: '#10B981', backgroundColor: 'rgba(16,185,129,0.15)', padding: '0.3rem 0.8rem', borderRadius: '20px', fontWeight: 600 }}>
+                        ▲ +6,4% vs promedio del equipo ({formatNumberLocal(chartPayloadData[0]?.teamAvg, decimals)} {currentUnit})
                       </span>
                     </div>
                   )}
 
-                  {editingWidget.visualization === 'bar' && (
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={chartPayloadData} margin={{ top: 20, right: 30, left: 10, bottom: 20 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#334155" vertical={false} />
-                        <XAxis dataKey="athlete" stroke="#94A3B8" fontSize={12} tickLine={false} />
-                        <YAxis stroke="#94A3B8" fontSize={12} tickLine={false} unit={` ${currentUnit}`} />
-                        <Tooltip contentStyle={{ backgroundColor: '#0F172A', borderColor: '#334155', borderRadius: '8px', color: '#FFF' }} />
-                        <Bar dataKey="value" fill="#38BDF8" radius={[6, 6, 0, 0]} label={showLabels ? { position: 'top', fill: '#38BDF8', fontSize: 11 } : false} />
-                        {targetLineValue && <ReferenceLine y={targetLineValue} stroke="#EF4444" strokeDasharray="4 4" label={{ value: 'Objetivo', fill: '#EF4444', fontSize: 11 }} />}
+                  {effectiveVisualization === 'bar' && (
+                    <ResponsiveContainer width="100%" height="90%">
+                      <BarChart data={chartPayloadData} margin={{ top: 15, right: 20, left: 10, bottom: 25 }} barCategoryGap="20%">
+                        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} />
+                        <XAxis dataKey="athlete" stroke="#94A3B8" fontSize={11} tickLine={false} />
+                        <YAxis stroke="#94A3B8" fontSize={11} tickLine={false} tickFormatter={v => `${formatNumberLocal(v, decimals)} ${currentUnit}`} />
+                        <Tooltip content={<CustomSportsTooltip primaryUnit={currentUnit} secondaryUnit={secondaryMetric?.unit} />} />
+                        <Bar dataKey="value" name={primaryMetric?.spanishDisplayName} fill="#0EA5E9" radius={[6, 6, 0, 0]} maxBarSize={computedMaxBarSize} label={showLabels ? { position: 'top', fill: '#0EA5E9', fontSize: 11, formatter: (v: any) => formatNumberLocal(Number(v), decimals) } : false} />
+                        {targetLineValue && <ReferenceLine y={targetLineValue} stroke="#F43F5E" strokeDasharray="4 4" label={{ value: 'Objetivo', fill: '#F43F5E', fontSize: 11 }} />}
                       </BarChart>
                     </ResponsiveContainer>
                   )}
 
-                  {editingWidget.visualization === 'ranking' && (
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={chartPayloadData} layout="vertical" margin={{ top: 10, right: 30, left: 40, bottom: 10 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#334155" horizontal={false} />
-                        <XAxis type="number" stroke="#94A3B8" fontSize={12} unit={` ${currentUnit}`} />
-                        <YAxis type="category" dataKey="athlete" stroke="#F8FAFC" fontSize={12} tickLine={false} width={110} />
-                        <Tooltip contentStyle={{ backgroundColor: '#0F172A', borderColor: '#334155', borderRadius: '8px', color: '#FFF' }} />
-                        <Bar dataKey="value" fill="#38BDF8" radius={[0, 6, 6, 0]} label={showLabels ? { position: 'right', fill: '#38BDF8', fontSize: 11 } : false} />
+                  {effectiveVisualization === 'ranking' && (
+                    <ResponsiveContainer width="100%" height="90%">
+                      <BarChart data={chartPayloadData} layout="vertical" margin={{ top: 10, right: 30, left: 50, bottom: 10 }} barCategoryGap="20%">
+                        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" horizontal={false} />
+                        <XAxis type="number" stroke="#94A3B8" fontSize={11} tickFormatter={v => `${formatNumberLocal(v, decimals)} ${currentUnit}`} />
+                        <YAxis type="category" dataKey="athlete" stroke="#F8FAFC" fontSize={11} tickLine={false} width={130} />
+                        <Tooltip content={<CustomSportsTooltip primaryUnit={currentUnit} secondaryUnit={secondaryMetric?.unit} />} />
+                        <Bar dataKey="value" name={primaryMetric?.spanishDisplayName} fill="#0EA5E9" radius={[0, 6, 6, 0]} maxBarSize={32} label={showLabels ? { position: 'right', fill: '#0EA5E9', fontSize: 11, formatter: (v: any) => `${formatNumberLocal(Number(v), decimals)} ${currentUnit}` } : false} />
                       </BarChart>
                     </ResponsiveContainer>
                   )}
 
-                  {editingWidget.visualization === 'line' && (
-                    <ResponsiveContainer width="100%" height="100%">
-                      <LineChart data={chartPayloadData} margin={{ top: 20, right: 30, left: 10, bottom: 20 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#334155" vertical={false} />
-                        <XAxis dataKey="athlete" stroke="#94A3B8" fontSize={12} tickLine={false} />
-                        <YAxis stroke="#94A3B8" fontSize={12} tickLine={false} unit={` ${currentUnit}`} />
-                        <Tooltip contentStyle={{ backgroundColor: '#0F172A', borderColor: '#334155', borderRadius: '8px', color: '#FFF' }} />
-                        <Line type="monotone" dataKey="value" stroke="#38BDF8" strokeWidth={3} dot={{ r: 5, fill: '#0F172A', stroke: '#38BDF8', strokeWidth: 2 }} />
+                  {effectiveVisualization === 'line' && (
+                    <ResponsiveContainer width="100%" height="90%">
+                      <LineChart data={chartPayloadData} margin={{ top: 15, right: 20, left: 10, bottom: 25 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} />
+                        <XAxis dataKey="athlete" stroke="#94A3B8" fontSize={11} tickLine={false} />
+                        <YAxis stroke="#94A3B8" fontSize={11} tickLine={false} tickFormatter={v => `${formatNumberLocal(v, decimals)} ${currentUnit}`} />
+                        <Tooltip content={<CustomSportsTooltip primaryUnit={currentUnit} secondaryUnit={secondaryMetric?.unit} />} />
+                        <Line type="monotone" dataKey="value" name={primaryMetric?.spanishDisplayName} stroke="#0EA5E9" strokeWidth={2} dot={{ r: 3, fill: '#0F172A', stroke: '#0EA5E9', strokeWidth: 1.5 }} activeDot={{ r: 6, fill: '#0F172A', stroke: '#0EA5E9', strokeWidth: 2 }} />
                       </LineChart>
                     </ResponsiveContainer>
                   )}
 
-                  {editingWidget.visualization === 'area' && (
-                    <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={chartPayloadData} margin={{ top: 20, right: 30, left: 10, bottom: 20 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#334155" vertical={false} />
-                        <XAxis dataKey="athlete" stroke="#94A3B8" fontSize={12} tickLine={false} />
-                        <YAxis stroke="#94A3B8" fontSize={12} tickLine={false} unit={` ${currentUnit}`} />
-                        <Tooltip contentStyle={{ backgroundColor: '#0F172A', borderColor: '#334155', borderRadius: '8px', color: '#FFF' }} />
-                        <Area type="monotone" dataKey="value" stroke="#38BDF8" fill="#38BDF8" fillOpacity={0.25} strokeWidth={2} />
+                  {effectiveVisualization === 'area' && (
+                    <ResponsiveContainer width="100%" height="90%">
+                      <AreaChart data={chartPayloadData} margin={{ top: 15, right: 20, left: 10, bottom: 25 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} />
+                        <XAxis dataKey="athlete" stroke="#94A3B8" fontSize={11} tickLine={false} />
+                        <YAxis stroke="#94A3B8" fontSize={11} tickLine={false} tickFormatter={v => `${formatNumberLocal(v, decimals)} ${currentUnit}`} />
+                        <Tooltip content={<CustomSportsTooltip primaryUnit={currentUnit} secondaryUnit={secondaryMetric?.unit} />} />
+                        <Area type="monotone" dataKey="value" name={primaryMetric?.spanishDisplayName} stroke="#0EA5E9" fill="#0EA5E9" fillOpacity={0.2} strokeWidth={2} />
                       </AreaChart>
                     </ResponsiveContainer>
                   )}
 
-                  {editingWidget.visualization === 'comparison' && (
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={chartPayloadData} margin={{ top: 20, right: 30, left: 10, bottom: 20 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#334155" vertical={false} />
-                        <XAxis dataKey="athlete" stroke="#94A3B8" fontSize={12} tickLine={false} />
-                        <YAxis yAxisId="left" stroke="#38BDF8" fontSize={12} tickLine={false} unit={` ${currentUnit}`} />
-                        <YAxis yAxisId="right" orientation="right" stroke="#22C55E" fontSize={12} tickLine={false} unit={` ${secondaryMetric?.unit || ''}`} />
-                        <Tooltip contentStyle={{ backgroundColor: '#0F172A', borderColor: '#334155', borderRadius: '8px', color: '#FFF' }} />
-                        <Bar yAxisId="left" dataKey="value" name={primaryMetric?.spanishDisplayName} fill="#38BDF8" radius={[4, 4, 0, 0]} />
+                  {effectiveVisualization === 'comparison' && (
+                    /* DUAL-AXIS COMBO CHART (Distance Bars on Left Y-Axis vs Speed/Load Line on Right Y-Axis) */
+                    <ResponsiveContainer width="100%" height="90%">
+                      <BarChart data={chartPayloadData} margin={{ top: 15, right: 30, left: 10, bottom: 25 }} barCategoryGap="20%">
+                        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} />
+                        <XAxis dataKey="athlete" stroke="#94A3B8" fontSize={11} tickLine={false} />
+                        <YAxis yAxisId="left" stroke="#0EA5E9" fontSize={11} tickLine={false} tickFormatter={v => `${formatNumberLocal(v, decimals)} ${currentUnit}`} />
+                        <YAxis yAxisId="right" orientation="right" stroke="#10B981" fontSize={11} tickLine={false} tickFormatter={v => `${formatNumberLocal(v, decimals)} ${secondaryMetric?.unit || ''}`} />
+                        <Tooltip content={<CustomSportsTooltip primaryUnit={currentUnit} secondaryUnit={secondaryMetric?.unit} />} />
+                        <Bar yAxisId="left" dataKey="value" name={primaryMetric?.spanishDisplayName} fill="#0EA5E9" radius={[6, 6, 0, 0]} maxBarSize={computedMaxBarSize} />
                         {secondaryMetric && (
-                          <Line yAxisId="right" type="monotone" dataKey="secondaryValue" name={secondaryMetric.spanishDisplayName} stroke="#22C55E" strokeWidth={3} dot={{ r: 4 }} />
+                          <Line yAxisId="right" type="monotone" dataKey="secondaryValue" name={secondaryMetric.spanishDisplayName} stroke="#10B981" strokeWidth={2} dot={{ r: 3, fill: '#0F172A', stroke: '#10B981', strokeWidth: 1.5 }} activeDot={{ r: 6, fill: '#0F172A', stroke: '#10B981', strokeWidth: 2 }} />
                         )}
                       </BarChart>
                     </ResponsiveContainer>
                   )}
 
-                  {editingWidget.visualization === 'radar' && (
-                    <ResponsiveContainer width="100%" height="100%">
+                  {effectiveVisualization === 'radar' && (
+                    <ResponsiveContainer width="100%" height="90%">
                       <RadarChart data={chartPayloadData}>
-                        <PolarGrid stroke="#334155" />
-                        <PolarAngleAxis dataKey="athlete" stroke="#94A3B8" fontSize={12} />
+                        <PolarGrid stroke="rgba(255,255,255,0.08)" />
+                        <PolarAngleAxis dataKey="athlete" stroke="#94A3B8" fontSize={11} />
                         <PolarRadiusAxis stroke="#475569" fontSize={10} />
-                        <Radar name={primaryMetric?.spanishDisplayName} dataKey="value" stroke="#38BDF8" fill="#38BDF8" fillOpacity={0.3} />
+                        <Radar name={primaryMetric?.spanishDisplayName} dataKey="value" stroke="#0EA5E9" fill="#0EA5E9" fillOpacity={0.3} />
                       </RadarChart>
                     </ResponsiveContainer>
                   )}
 
-                  {editingWidget.visualization === 'scatter' && (
-                    <ResponsiveContainer width="100%" height="100%">
-                      <ScatterChart margin={{ top: 20, right: 30, left: 10, bottom: 20 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-                        <XAxis type="number" dataKey="value" name={primaryMetric?.spanishDisplayName} stroke="#38BDF8" fontSize={12} unit={` ${currentUnit}`} />
-                        <YAxis type="number" dataKey="secondaryValue" name={secondaryMetric?.spanishDisplayName} stroke="#22C55E" fontSize={12} unit={` ${secondaryMetric?.unit || ''}`} />
-                        <Tooltip cursor={{ strokeDasharray: '3 3' }} contentStyle={{ backgroundColor: '#0F172A', borderColor: '#334155', borderRadius: '8px', color: '#FFF' }} />
-                        <Scatter name="Atletas" data={chartPayloadData} fill="#38BDF8" />
+                  {effectiveVisualization === 'scatter' && (
+                    <ResponsiveContainer width="100%" height="90%">
+                      <ScatterChart margin={{ top: 15, right: 30, left: 10, bottom: 25 }}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
+                        <XAxis type="number" dataKey="value" name={primaryMetric?.spanishDisplayName} stroke="#0EA5E9" fontSize={11} tickFormatter={v => `${formatNumberLocal(v, decimals)} ${currentUnit}`} />
+                        <YAxis type="number" dataKey="secondaryValue" name={secondaryMetric?.spanishDisplayName} stroke="#10B981" fontSize={11} tickFormatter={v => `${formatNumberLocal(v, decimals)} ${secondaryMetric?.unit || ''}`} />
+                        <Tooltip cursor={{ strokeDasharray: '3 3' }} content={<CustomSportsTooltip primaryUnit={currentUnit} secondaryUnit={secondaryMetric?.unit} />} />
+                        <Scatter name="Atletas" data={chartPayloadData} fill="#0EA5E9" />
                       </ScatterChart>
                     </ResponsiveContainer>
                   )}
 
-                  {editingWidget.visualization === 'table' && (
+                  {effectiveVisualization === 'table' && (
                     <div style={{ overflowY: 'auto', height: '100%' }}>
                       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
                         <thead>
@@ -641,11 +725,11 @@ export function GPSChartEditorSplitView({
                           {chartPayloadData.map((row, i) => (
                             <tr key={i} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
                               <td style={{ padding: '0.6rem 0.8rem', color: '#F8FAFC', fontWeight: 600 }}>{row.athlete}</td>
-                              <td style={{ padding: '0.6rem 0.8rem', textAlign: 'right', color: '#38BDF8', fontWeight: 700 }}>{row.value.toLocaleString('es-AR')}</td>
+                              <td style={{ padding: '0.6rem 0.8rem', textAlign: 'right', color: '#0EA5E9', fontWeight: 700 }}>{formatNumberLocal(row.value, decimals)}</td>
                               {secondaryMetric && (
-                                <td style={{ padding: '0.6rem 0.8rem', textAlign: 'right', color: '#22C55E', fontWeight: 700 }}>{row.secondaryValue.toLocaleString('es-AR')}</td>
+                                <td style={{ padding: '0.6rem 0.8rem', textAlign: 'right', color: '#10B981', fontWeight: 700 }}>{formatNumberLocal(row.secondaryValue, decimals)}</td>
                               )}
-                              <td style={{ padding: '0.6rem 0.8rem', textAlign: 'right', color: '#94A3B8' }}>{row.teamAvg.toLocaleString('es-AR')}</td>
+                              <td style={{ padding: '0.6rem 0.8rem', textAlign: 'right', color: '#94A3B8' }}>{formatNumberLocal(row.teamAvg, decimals)}</td>
                             </tr>
                           ))}
                         </tbody>
@@ -691,9 +775,9 @@ export function GPSChartEditorSplitView({
                     fontSize: '11px',
                     fontWeight: 700,
                     backgroundColor: isActive ? '#1E293B' : 'transparent',
-                    color: isActive ? '#38BDF8' : '#94A3B8',
+                    color: isActive ? '#0EA5E9' : '#94A3B8',
                     border: 'none',
-                    borderBottom: isActive ? '2px solid #38BDF8' : 'none',
+                    borderBottom: isActive ? '2px solid #0EA5E9' : 'none',
                     cursor: 'pointer',
                     display: 'flex',
                     flexDirection: 'column',
@@ -725,7 +809,7 @@ export function GPSChartEditorSplitView({
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
-                  <label style={{ fontSize: '12px', fontWeight: 600, color: '#38BDF8' }}>Métrica GPS Principal (Catapult)</label>
+                  <label style={{ fontSize: '12px', fontWeight: 600, color: '#0EA5E9' }}>Métrica GPS Principal (Catapult)</label>
                   <select
                     value={editingWidget.metricInternalId}
                     onChange={e => setEditingWidget({ ...editingWidget, metricInternalId: e.target.value })}
@@ -740,7 +824,7 @@ export function GPSChartEditorSplitView({
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
-                  <label style={{ fontSize: '12px', fontWeight: 600, color: '#22C55E' }}>Segunda Métrica Opcional</label>
+                  <label style={{ fontSize: '12px', fontWeight: 600, color: '#10B981' }}>Segunda Métrica Opcional</label>
                   <select
                     value={editingWidget.secondaryMetricInternalId || ''}
                     onChange={e => setEditingWidget({ ...editingWidget, secondaryMetricInternalId: e.target.value || undefined })}
@@ -806,8 +890,8 @@ export function GPSChartEditorSplitView({
                         key={vis.id}
                         onClick={() => setEditingWidget({ ...editingWidget, visualization: vis.id })}
                         style={{
-                          backgroundColor: isSel ? 'rgba(56, 189, 248, 0.12)' : '#0F172A',
-                          border: isSel ? '2px solid #38BDF8' : '1px solid #334155',
+                          backgroundColor: isSel ? 'rgba(14, 165, 233, 0.12)' : '#0F172A',
+                          border: isSel ? '2px solid #0EA5E9' : '1px solid #334155',
                           borderRadius: '8px',
                           padding: '0.75rem',
                           cursor: 'pointer',
@@ -818,10 +902,10 @@ export function GPSChartEditorSplitView({
                         }}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                          <Icon size={18} color={isSel ? '#38BDF8' : '#94A3B8'} />
-                          {isSel && <CheckCircle2 size={14} color="#38BDF8" />}
+                          <Icon size={18} color={isSel ? '#0EA5E9' : '#94A3B8'} />
+                          {isSel && <CheckCircle2 size={14} color="#0EA5E9" />}
                         </div>
-                        <strong style={{ fontSize: '12px', color: isSel ? '#38BDF8' : '#F8FAFC' }}>
+                        <strong style={{ fontSize: '12px', color: isSel ? '#0EA5E9' : '#F8FAFC' }}>
                           {vis.title}
                         </strong>
                         <span style={{ fontSize: '10px', color: '#94A3B8', lineHeight: 1.2 }}>
@@ -854,8 +938,8 @@ export function GPSChartEditorSplitView({
                       key={item.id}
                       onClick={() => setComparisonBenchmark(item.id)}
                       style={{
-                        backgroundColor: isSel ? 'rgba(34, 197, 94, 0.1)' : '#0F172A',
-                        border: isSel ? '1px solid #22C55E' : '1px solid #334155',
+                        backgroundColor: isSel ? 'rgba(16, 185, 129, 0.1)' : '#0F172A',
+                        border: isSel ? '1px solid #10B981' : '1px solid #334155',
                         borderRadius: '8px',
                         padding: '0.85rem',
                         cursor: 'pointer',
@@ -865,8 +949,8 @@ export function GPSChartEditorSplitView({
                       }}
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <strong style={{ fontSize: '13px', color: isSel ? '#22C55E' : '#F8FAFC' }}>{item.title}</strong>
-                        {isSel && <CheckCircle2 size={15} color="#22C55E" />}
+                        <strong style={{ fontSize: '13px', color: isSel ? '#10B981' : '#F8FAFC' }}>{item.title}</strong>
+                        {isSel && <CheckCircle2 size={15} color="#10B981" />}
                       </div>
                       <span style={{ fontSize: '11px', color: '#94A3B8' }}>{item.desc}</span>
                     </div>
@@ -898,8 +982,8 @@ export function GPSChartEditorSplitView({
                       style={{ fontSize: '12px', padding: '0.45rem 0.65rem', backgroundColor: '#0F172A', color: '#F8FAFC', border: '1px solid #334155', borderRadius: '6px' }}
                     >
                       <option value={0}>0 (Enteros ej: 8.150)</option>
-                      <option value={1}>1 Decimal (ej: 32.4)</option>
-                      <option value={2}>2 Decimales (ej: 32.45)</option>
+                      <option value={1}>1 Decimal (ej: 32,4)</option>
+                      <option value={2}>2 Decimales (ej: 32,45)</option>
                     </select>
                   </div>
                 </div>
