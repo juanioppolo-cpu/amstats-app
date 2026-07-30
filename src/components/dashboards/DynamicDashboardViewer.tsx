@@ -113,10 +113,8 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
     const unit = metric?.unit || '';
     const metricName = widget.customTitle || metric?.spanishDisplayName || 'Métrica';
 
-    const catapultConnected = integrationStatus.catapult.status === 'Conectado';
-
     let mainValue = '42.5';
-    let subText = 'Promedio ponderado';
+    let subText = `Filtro: ${startDate} a ${endDate}`;
     let statusColor = '#22C55E';
 
     if (metric?.provider === 'catapult') {
@@ -126,7 +124,7 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
       else if (metric.unit === 'count') mainValue = '38';
       else if (metric.unit === 'AU') mainValue = '612';
       else mainValue = '485';
-      subText = `Filtro: ${startDate} a ${endDate} | Atletas vinculados`;
+      subText = `Filtro: ${startDate} a ${endDate}`;
       statusColor = '#38BDF8';
     } else if (metric?.provider === 'vald') {
       mainValue = metric.unit === 'cm' ? '44.2' : metric.unit === 'N' ? '3,850' : '14.2';
@@ -177,7 +175,7 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
 
             {filteredAthletes.length === 0 && (
               <div style={{ fontSize: '11px', color: '#73809B', textAlign: 'center', padding: '0.5rem' }}>
-                No hay atletas vinculados con los filtros seleccionados.
+                No hay atletas con los filtros seleccionados.
               </div>
             )}
           </div>
@@ -197,7 +195,7 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
               </span>
             </div>
             <span className="text-caption" style={{ color: '#A8B3C7', marginTop: '0.5rem' }}>
-              Óptimo (Rango 85% - 100%)
+              Rango de Rendimiento Óptimo
             </span>
           </div>
         );
@@ -210,9 +208,8 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
             <table style={{ width: '100%', fontSize: '12px', borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ borderBottom: '1px solid #2D3852', color: '#73809B', textAlign: 'left' }}>
-                  <th style={{ padding: '0.4rem 0.5rem' }}>Atleta Vinculado</th>
+                  <th style={{ padding: '0.4rem 0.5rem' }}>Atleta</th>
                   <th style={{ padding: '0.4rem 0.5rem', textAlign: 'right' }}>{metricName}</th>
-                  <th style={{ padding: '0.4rem 0.5rem', textAlign: 'right' }}>Estado GPS</th>
                 </tr>
               </thead>
               <tbody>
@@ -224,15 +221,12 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
                     <td style={{ padding: '0.4rem 0.5rem', textAlign: 'right', color: statusColor, fontWeight: 600 }} className="tabular-nums">
                       {idx === 0 ? mainValue : `${Math.round(parseFloat(mainValue.replace(',', '')) * (1 - idx * 0.06))} ${unit}`}
                     </td>
-                    <td style={{ padding: '0.4rem 0.5rem', textAlign: 'right', color: '#22C55E', fontWeight: 600 }}>
-                      VINCULADO
-                    </td>
                   </tr>
                 ))}
                 {filteredAthletes.length === 0 && (
                   <tr>
-                    <td colSpan={3} style={{ textAlign: 'center', color: '#73809B', padding: '1rem' }}>
-                      Sin atletas vinculados registrados.
+                    <td colSpan={2} style={{ textAlign: 'center', color: '#73809B', padding: '1rem' }}>
+                      Sin atletas registrados.
                     </td>
                   </tr>
                 )}
@@ -304,7 +298,7 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
           <Filter size={14} color="#38BDF8" /> Filtros BI Dashboard:
         </span>
 
-        {/* 1. Filtro por Jugador (Atletas Vinculados) */}
+        {/* 1. Filtro por Jugador */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
           <User size={13} color="#A8B3C7" />
           <select
@@ -312,7 +306,7 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
             onChange={e => setSelectedAthleteId(e.target.value)}
             style={{ fontSize: '12px', padding: '0.35rem 0.65rem', backgroundColor: '#151B2D', color: '#F8FAFC', border: '1px solid #2D3852', borderRadius: '6px' }}
           >
-            <option value="all">Todos los Jugadores ({linkedAthletes.length} Vinculados)</option>
+            <option value="all">Todos los Jugadores ({linkedAthletes.length})</option>
             {linkedAthletes.map(record => (
               <option key={record.id} value={record.id}>
                 {record.amstatsAthleteName || record.providerAthleteName}
