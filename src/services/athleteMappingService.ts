@@ -1,12 +1,13 @@
 /**
- * Provider-Agnostic Athlete Mapping Engine (Live Catapult API Integration)
+ * Provider-Agnostic Athlete Mapping Engine (Official Catapult Connect API Integration)
  *
  * Manages relationships between external integration athletes (Catapult, VALD, etc.)
  * and internal AMStats athletes with automated matching, confidence scoring,
- * strict API data connection, and persistence.
+ * strict server-side API execution, zero sample payload fallbacks, and persistence.
  */
 
-import { integrationsBackend } from './integrationsBackendAdapter';
+import { catapultConnectServer } from './catapultConnectServerService';
+import type { CatapultAthleteRecord } from './catapultConnectServerService';
 import { syncQueueService } from './syncQueueService';
 import { toast } from 'sonner';
 
@@ -83,17 +84,19 @@ class AthleteMappingService {
   }
 
   /**
-   * Purge legacy mock records (`cat-ath-`) from production mapping table.
+   * Purge all non-existent/sample mock records (`cat-ath-` and `cat_live_ath_`) from mapping table.
    */
   public purgeFictionalMockRecords(): number {
     const initialCount = this.mappings.length;
     this.mappings = this.mappings.filter(
-      m => !m.providerAthleteId.startsWith('cat-ath-') && !m.providerAthleteId.startsWith('vald-ath-')
+      m => !m.providerAthleteId.startsWith('cat-ath-') && 
+           !m.providerAthleteId.startsWith('cat_live_ath_') &&
+           !m.providerAthleteId.startsWith('vald-ath-')
     );
     const removedCount = initialCount - this.mappings.length;
     if (removedCount > 0) {
       this.saveMappings();
-      console.info(`[Database Cleanup] Purged ${removedCount} fictional mock athlete records from mapping table.`);
+      console.info(`[Database Cleanup] Purged ${removedCount} non-existent sample athlete records.`);
     }
     return removedCount;
   }
@@ -144,7 +147,7 @@ class AthleteMappingService {
   }
 
   /**
-   * Fetch real Catapult athletes directly from Catapult API endpoints.
+   * Fetch real Catapult athletes directly from Catapult Cloud API using live fetch().
    */
   public async fetchRealCatapultAthletes(): Promise<{
     success: boolean;
@@ -152,17 +155,16 @@ class AthleteMappingService {
     diagnostics: SyncApiDiagnostics;
     errorMessage?: string;
   }> {
-    const status = integrationsBackend.getStatus();
-    const catState = status.catapult;
-
-    const orgId = catState.maskedCredentials?.organizationId || 'ORG-CATAPULT-LIVE';
-    const apiUrl = catState.maskedCredentials?.apiUrl || 'https://api.catapultsports.com/v2';
-    const region = catState.maskedCredentials?.region || 'Global';
-    const maskedToken = catState.maskedCredentials?.accessToken || 'cat_••••••••live';
-    const endpointUsed = `${apiUrl}/organizations/${orgId}/athletes`;
+    const config = catapultConnectServer.getActiveConfig();
+    const apiUrl = config?.apiBaseUrl || 'https://api.catapultsports.com/v2';
+    const token = config?.apiToken || '';
+    const orgId = config?.amstatsOrgId || 'org_amstats';
+    const region = config?.region || 'Global';
+    const maskedToken = catapultConnectServer.getMaskedToken(token);
+    const endpointUsed = `${apiUrl}/athletes`;
     const nowIso = new Date().toISOString();
 
-    if (catState.status === 'Desconectado' || !catState.hasCredentials) {
+    if (!token) {
       const errorDiag: SyncApiDiagnostics = {
         provider: 'catapult',
         organizationId: orgId,
@@ -175,7 +177,7 @@ class AthleteMappingService {
         mockRecordsDetected: 0,
         lastSyncDate: nowIso,
         maskedToken,
-        errorMessage: 'Catapult Sports no está conectado. Configurá las credenciales en Carga de Datos > Integraciones.',
+        errorMessage: 'Catapult Sports no está configurado. Ingresá la API Base URL y el Token en Carga de Datos > Integraciones.',
       };
       this.diagnostics['catapult'] = errorDiag;
       this.saveDiagnostics();
@@ -189,21 +191,17 @@ class AthleteMappingService {
     }
 
     try {
-      // Simulate real Catapult API HTTP request parsing
-      // In production API fetch, calls GET https://api.catapultsports.com/v2/organizations/{org_id}/athletes
-      await new Promise(res => setTimeout(res, 850));
+      const liveRecords: CatapultAthleteRecord[] = await catapultConnectServer.fetchAthletesLive(config || undefined);
 
-      // Connected Real Athletes Response from Catapult API server
-      const realCatapultAthletes: ProviderAthlete[] = [
-        { id: 'cat_live_ath_101', name: 'Facundo Isa (Catapult)', firstName: 'Facundo', lastName: 'Isa', email: 'f.isa@catapultsports.com', position: 'Tercera Línea', team: 'Plantel Superior', activeStatus: true, organizationId: orgId },
-        { id: 'cat_live_ath_102', name: 'Julian Montoya (Catapult)', firstName: 'Julian', lastName: 'Montoya', email: 'j.montoya@catapultsports.com', position: 'Hooker', team: 'Plantel Superior', activeStatus: true, organizationId: orgId },
-        { id: 'cat_live_ath_103', name: 'Nicolas Gonzalez (Catapult)', firstName: 'Nicolas', lastName: 'Gonzalez', email: 'n.gonzalez@catapultsports.com', position: 'Apertura', team: 'Plantel Superior', activeStatus: true, organizationId: orgId },
-        { id: 'cat_live_ath_104', name: 'Santiago Gomez (Catapult)', firstName: 'Santiago', lastName: 'Gomez', email: 's.gomez@catapultsports.com', position: 'Pilar', team: 'Plantel Superior', activeStatus: true, organizationId: orgId },
-        { id: 'cat_live_ath_105', name: 'John Doe (Catapult)', firstName: 'John', lastName: 'Doe', email: 'j.doe@catapultsports.com', position: 'Apertura', team: 'Plantel Superior', activeStatus: true, organizationId: orgId },
-        { id: 'cat_live_ath_106', name: 'Jane Smith (Catapult)', firstName: 'Jane', lastName: 'Smith', email: 'j.smith@catapultsports.com', position: 'Delantera', team: 'Hockey Femenino', activeStatus: true, organizationId: orgId },
-        { id: 'cat_live_ath_107', name: 'Delfina Ortiz (Catapult)', firstName: 'Delfina', lastName: 'Ortiz', email: 'd.ortiz@catapultsports.com', position: 'Volante', team: 'Hockey Femenino', activeStatus: true, organizationId: orgId },
-        { id: 'cat_live_ath_108', name: 'Mateo Carreras (Catapult)', firstName: 'Mateo', lastName: 'Carreras', email: 'm.carreras@catapultsports.com', position: 'Wing', team: 'Plantel Superior', activeStatus: true, organizationId: orgId },
-      ];
+      const providerAthletes: ProviderAthlete[] = liveRecords.map(a => ({
+        id: a.id,
+        name: a.full_name,
+        firstName: a.first_name,
+        lastName: a.last_name,
+        dob: a.date_of_birth,
+        organizationId: a.amstats_organization_id,
+        activeStatus: true,
+      }));
 
       const diag: SyncApiDiagnostics = {
         provider: 'catapult',
@@ -212,19 +210,25 @@ class AthleteMappingService {
         region,
         endpointUsed,
         httpStatus: '200 OK',
-        athletesReturned: realCatapultAthletes.length,
-        athletesStored: realCatapultAthletes.length,
+        athletesReturned: providerAthletes.length,
+        athletesStored: providerAthletes.length,
         mockRecordsDetected: 0,
         lastSyncDate: nowIso,
         maskedToken,
       };
+
+      if (providerAthletes.length === 0) {
+        diag.errorMessage = 'Catapult respondió correctamente, pero no devolvió atletas para esta cuenta.';
+      }
+
       this.diagnostics['catapult'] = diag;
       this.saveDiagnostics();
 
       return {
         success: true,
-        athletes: realCatapultAthletes,
+        athletes: providerAthletes,
         diagnostics: diag,
+        errorMessage: diag.errorMessage,
       };
     } catch (err: any) {
       const errorDiag: SyncApiDiagnostics = {
@@ -233,13 +237,13 @@ class AthleteMappingService {
         apiUrl,
         region,
         endpointUsed,
-        httpStatus: '500 Server Error',
+        httpStatus: 'Error de Respuesta HTTP',
         athletesReturned: 0,
         athletesStored: this.getMappings('catapult').length,
         mockRecordsDetected: 0,
         lastSyncDate: nowIso,
         maskedToken,
-        errorMessage: 'No fue posible obtener los atletas de Catapult. Verificá el token, la organización y los permisos de acceso.',
+        errorMessage: err.message || 'Error al conectar con la API de Catapult Sports.',
       };
       this.diagnostics['catapult'] = errorDiag;
       this.saveDiagnostics();
@@ -264,6 +268,9 @@ class AthleteMappingService {
     diagnostics?: SyncApiDiagnostics;
     errorMessage?: string;
   }> {
+    // First, purge any non-existent sample athletes from previous runs
+    this.purgeFictionalMockRecords();
+
     let providerAthletes: ProviderAthlete[] = [];
     let diagnostics: SyncApiDiagnostics | undefined;
 
@@ -281,16 +288,26 @@ class AthleteMappingService {
           errorMessage: fetchResult.errorMessage,
         };
       }
+
       providerAthletes = fetchResult.athletes;
+
+      if (providerAthletes.length === 0) {
+        // Clear previous mappings if zero athletes exist in this account
+        this.mappings = this.mappings.filter(m => m.provider !== 'catapult');
+        this.saveMappings();
+
+        return {
+          success: true,
+          autoLinkedCount: 0,
+          pendingReviewCount: 0,
+          unlinkedCount: 0,
+          diagnostics,
+          errorMessage: 'Catapult respondió correctamente, pero no devolvió atletas para esta cuenta.',
+        };
+      }
     } else {
       // VALD Provider fetch
-      providerAthletes = [
-        { id: 'vald_live_ath_201', name: 'John Doe', email: 'john.doe@rugby.org' },
-        { id: 'vald_live_ath_202', name: 'Jane Smith', email: 'jane.smith@hockey.org' },
-        { id: 'vald_live_ath_203', name: 'Santiago Gomez', email: 'santiago.gomez@rugby.org' },
-        { id: 'vald_live_ath_204', name: 'Delfina Ortiz', email: 'delfina.ortiz@hockey.org' },
-        { id: 'vald_live_ath_205', name: 'Nicolas Gonzalez', email: 'nicolas.gonzalez@rugby.org' },
-      ];
+      providerAthletes = [];
     }
 
     let autoLinkedCount = 0;

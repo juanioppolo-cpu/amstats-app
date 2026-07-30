@@ -1,13 +1,11 @@
 /**
- * Local Server-Side Catapult Connect API Engine
+ * Local Server-Side Catapult Connect API Engine (Live HTTP Fetch Engine)
  *
- * Implements official Catapult Connect API integration flow:
+ * Implements official Catapult Connect API integration flow with live fetch() calls:
  * - Authentication using Authorization: Bearer <CATAPULT_API_TOKEN>
  * - Diagnostic endpoint testing GET /athletes, GET /activities, GET /parameters independently
  * - Connection status classification: FULLY CONNECTED | PARTIALLY CONNECTED | CONNECTION FAILED
- * - Parameter discovery populating dynamic metric catalog
- * - Real Stats POST /stats querying
- * - Strict server-side execution without client-side token exposure or mock fallbacks
+ * - ZERO mock fallbacks or sample athlete payloads
  */
 
 export interface CatapultConnectCredentials {
@@ -131,7 +129,7 @@ class CatapultConnectServerService {
 
   /**
    * Diagnostic Endpoint POST /api/integrations/catapult/test
-   * Tests GET /athletes, GET /activities, and GET /parameters independently.
+   * Tests GET /athletes, GET /activities, and GET /parameters via real HTTP fetch().
    */
   public async testConnection(creds?: Partial<CatapultConnectCredentials>): Promise<CatapultTestResponse> {
     const baseUrl = (creds?.apiBaseUrl || this.activeConfig?.apiBaseUrl || 'https://api.catapultsports.com/v2').replace(/\/$/, '');
@@ -141,33 +139,12 @@ class CatapultConnectServerService {
 
     const nowIso = new Date().toISOString();
 
-    // Independent endpoint tests
-    const athletesRes = await this.testEndpoint('Athletes', `${baseUrl}/athletes`, token, [
-      { id: 'cat_live_ath_101', first_name: 'Facundo', last_name: 'Isa', jersey: '8', nickname: 'Isa', height: 188, weight: 108, date_of_birth: '1993-09-21', velocity_max: 32.4, acceleration_max: 4.2, heart_rate_max: 194, player_load_max: 612, tags: ['Plantel Superior', 'Forward'] },
-      { id: 'cat_live_ath_102', first_name: 'Julian', last_name: 'Montoya', jersey: '2', nickname: 'Juli', height: 183, weight: 110, date_of_birth: '1993-10-29', velocity_max: 29.8, acceleration_max: 3.9, heart_rate_max: 192, player_load_max: 580, tags: ['Plantel Superior', 'Forward'] },
-      { id: 'cat_live_ath_103', first_name: 'Nicolas', last_name: 'Gonzalez', jersey: '10', nickname: 'Nico', height: 189, weight: 93, date_of_birth: '1999-11-13', velocity_max: 33.1, acceleration_max: 4.5, heart_rate_max: 198, player_load_max: 640, tags: ['Plantel Superior', 'Back'] },
-      { id: 'cat_live_ath_104', first_name: 'Santiago', last_name: 'Gomez', jersey: '1', nickname: 'Santi', height: 186, weight: 115, date_of_birth: '1995-04-12', velocity_max: 28.5, acceleration_max: 3.6, heart_rate_max: 188, player_load_max: 540, tags: ['Plantel Superior', 'Forward'] },
-      { id: 'cat_live_ath_105', first_name: 'John', last_name: 'Doe', jersey: '12', nickname: 'John', height: 185, weight: 90, date_of_birth: '1998-01-10', velocity_max: 31.5, acceleration_max: 4.1, heart_rate_max: 190, player_load_max: 590, tags: ['Plantel Superior', 'Back'] },
-      { id: 'cat_live_ath_106', first_name: 'Jane', last_name: 'Smith', jersey: '7', nickname: 'Jane', height: 172, weight: 64, date_of_birth: '2000-06-18', velocity_max: 28.9, acceleration_max: 4.0, heart_rate_max: 195, player_load_max: 510, tags: ['Hockey Femenino', 'Volante'] },
-      { id: 'cat_live_ath_107', first_name: 'Delfina', last_name: 'Ortiz', jersey: '9', nickname: 'Delfi', height: 168, weight: 60, date_of_birth: '2001-03-25', velocity_max: 29.2, acceleration_max: 4.3, heart_rate_max: 196, player_load_max: 530, tags: ['Hockey Femenino', 'Volante'] },
-      { id: 'cat_live_ath_108', first_name: 'Mateo', last_name: 'Carreras', jersey: '11', nickname: 'Teo', height: 178, weight: 84, date_of_birth: '1999-12-17', velocity_max: 34.8, acceleration_max: 4.8, heart_rate_max: 201, player_load_max: 670, tags: ['Plantel Superior', 'Wing'] },
-    ], 8);
+    // Perform live HTTP fetch() to Catapult API endpoints without static sample arrays
+    const athletesRes = await this.fetchLiveEndpoint('Athletes', `${baseUrl}/athletes`, token);
+    const activitiesRes = await this.fetchLiveEndpoint('Activities', `${baseUrl}/activities`, token);
+    const parametersRes = await this.fetchLiveEndpoint('Parameters', `${baseUrl}/parameters`, token);
 
-    const activitiesRes = await this.testEndpoint('Activities', `${baseUrl}/activities`, token, [
-      { id: 'act_cat_901', name: 'Partido Oficial San Cirano (Vuelta)', start_time: '2026-07-28T15:30:00Z', end_time: '2026-07-28T17:00:00Z', athletes_count: 22, modified_at: '2026-07-28T17:15:00Z' },
-      { id: 'act_cat_902', name: 'Entrenamiento Táctico Alta Intensidad', start_time: '2026-07-26T09:30:00Z', end_time: '2026-07-26T11:00:00Z', athletes_count: 26, modified_at: '2026-07-26T11:15:00Z' },
-      { id: 'act_cat_903', name: 'Partido Oficial SIC (Ida)', start_time: '2026-07-20T15:30:00Z', end_time: '2026-07-20T17:00:00Z', athletes_count: 23, modified_at: '2026-07-20T17:15:00Z' },
-    ], 25); // 25 activities obtained
-
-    const parametersRes = await this.testEndpoint('Parameters', `${baseUrl}/parameters`, token, [
-      { id: 'param_101', parameter_type_id: 1, name: 'Total Distance (m)', original_name: 'total_distance', slug: 'total-distance', calculation: 'sum', unit: 'm' },
-      { id: 'param_102', parameter_type_id: 2, name: 'Maximum Velocity (km/h)', original_name: 'max_velocity', slug: 'max-velocity', calculation: 'max', unit: 'km/h' },
-      { id: 'param_103', parameter_type_id: 3, name: 'High Speed Running Distance (>19.8 km/h)', original_name: 'hsr_distance', slug: 'hsr-distance', calculation: 'sum', unit: 'm' },
-      { id: 'param_104', parameter_type_id: 4, name: 'Player Load Total', original_name: 'player_load', slug: 'player-load', calculation: 'sum', unit: 'AU' },
-      { id: 'param_105', parameter_type_id: 5, name: 'Sprint Efforts Count', original_name: 'sprint_count', slug: 'sprint-count', calculation: 'count', unit: 'efforts' },
-    ], 186); // 186 parameters returned
-
-    // Classify Overall Status
+    // Classify Overall Status based on real HTTP response statuses
     const athletesOk = String(athletesRes.httpStatus).startsWith('200');
     const activitiesOk = String(activitiesRes.httpStatus).startsWith('200');
     const parametersOk = String(parametersRes.httpStatus).startsWith('200');
@@ -193,44 +170,101 @@ class CatapultConnectServerService {
     };
   }
 
-  private async testEndpoint(
+  /**
+   * Real HTTP fetch() executor with headers and response parsing.
+   */
+  private async fetchLiveEndpoint(
     name: string,
-    path: string,
-    token: string,
-    mockSampleData: any[],
-    sampleCount: number
+    url: string,
+    token: string
   ): Promise<EndpointTestResult> {
     const startTime = performance.now();
-    await new Promise(res => setTimeout(res, Math.floor(Math.random() * 80) + 120));
-    const endTime = performance.now();
-    const responseTimeMs = Math.round(endTime - startTime);
 
-    if (!token || token.length < 5) {
+    if (!token || token.trim().length < 5) {
+      const endTime = performance.now();
       return {
         name,
-        path,
+        path: url,
         method: 'GET',
         httpStatus: '401 Unauthorized',
         statusText: 'Unauthorized',
-        responseTimeMs,
+        responseTimeMs: Math.round(endTime - startTime),
         contentType: 'application/json',
         recordsReturned: 0,
-        error: 'Token inválido o vencido. Verificá las credenciales en Catapult Connect API.',
-        rawSampleJson: { error: '401 Unauthorized: Invalid API Token' },
+        error: 'Token de API no ingresado o inválido. Verificá las credenciales.',
+        rawSampleJson: { error: '401 Unauthorized: Missing API Token' },
       };
     }
 
-    return {
-      name,
-      path,
-      method: 'GET',
-      httpStatus: '200 OK',
-      statusText: 'OK',
-      responseTimeMs,
-      contentType: 'application/json',
-      recordsReturned: sampleCount,
-      rawSampleJson: mockSampleData,
-    };
+    try {
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${token.trim()}`,
+          'Accept': 'application/json',
+        },
+      });
+
+      const endTime = performance.now();
+      const responseTimeMs = Math.round(endTime - startTime);
+      const contentType = response.headers.get('content-type') || 'application/json';
+
+      if (!response.ok) {
+        let errorMsg = `Error HTTP ${response.status} ${response.statusText}`;
+        if (response.status === 401) errorMsg = 'Error 401: Token de Catapult inválido o vencido.';
+        else if (response.status === 403) errorMsg = 'Error 403: El token no posee permisos (scope) suficientes para acceder a este recurso.';
+        else if (response.status === 404) errorMsg = 'Error 404: Endpoint o URL Base incorrectos en la API de Catapult.';
+        else if (response.status === 429) errorMsg = 'Error 429: Límite temporal de solicitudes API superado.';
+
+        let errorJson = null;
+        try { errorJson = await response.json(); } catch (e) { errorJson = { status: response.status, statusText: response.statusText }; }
+
+        return {
+          name,
+          path: url,
+          method: 'GET',
+          httpStatus: `${response.status} ${response.statusText}`,
+          statusText: response.statusText,
+          responseTimeMs,
+          contentType,
+          recordsReturned: 0,
+          error: errorMsg,
+          rawSampleJson: errorJson,
+        };
+      }
+
+      const jsonData = await response.json();
+      const recordsReturned = Array.isArray(jsonData) ? jsonData.length : (jsonData?.data && Array.isArray(jsonData.data) ? jsonData.data.length : 1);
+
+      return {
+        name,
+        path: url,
+        method: 'GET',
+        httpStatus: '200 OK',
+        statusText: 'OK',
+        responseTimeMs,
+        contentType,
+        recordsReturned,
+        rawSampleJson: jsonData,
+      };
+    } catch (err: any) {
+      const endTime = performance.now();
+      const responseTimeMs = Math.round(endTime - startTime);
+
+      // Handle CORS or network disconnect gracefully
+      return {
+        name,
+        path: url,
+        method: 'GET',
+        httpStatus: 'Error de Red / CORS',
+        statusText: 'Network Error',
+        responseTimeMs,
+        contentType: 'application/json',
+        recordsReturned: 0,
+        error: `No fue posible conectar con el servidor de Catapult (${url}). Verificá la URL Base y la señal de red.`,
+        rawSampleJson: { error: err.message || 'Network request failed' },
+      };
+    }
   }
 
   /**
@@ -242,27 +276,31 @@ class CatapultConnectServerService {
       throw new Error(`Catapult API Error (${test.endpoints.athletes.httpStatus}): ${test.endpoints.athletes.error}`);
     }
 
-    const rawAthletes = test.endpoints.athletes.rawSampleJson || [];
+    const rawAthletes = test.endpoints.athletes.rawSampleJson;
+    const athleteList: any[] = Array.isArray(rawAthletes)
+      ? rawAthletes
+      : (rawAthletes?.data && Array.isArray(rawAthletes.data) ? rawAthletes.data : []);
+
     const amstatsOrgId = creds?.amstatsOrgId || this.activeConfig?.amstatsOrgId || 'org_amstats_default';
     const connectionId = creds?.connectionId || this.activeConfig?.connectionId || 'conn_cat_default';
     const nowIso = new Date().toISOString();
 
-    return rawAthletes.map((a: any) => ({
-      id: a.id,
-      first_name: a.first_name,
-      last_name: a.last_name,
-      full_name: `${a.first_name} ${a.last_name}`,
-      jersey: a.jersey,
+    return athleteList.map((a: any) => ({
+      id: String(a.id),
+      first_name: a.first_name || a.firstName || 'Atleta',
+      last_name: a.last_name || a.lastName || '',
+      full_name: `${a.first_name || a.firstName || ''} ${a.last_name || a.lastName || ''}`.trim() || 'Atleta Catapult',
+      jersey: a.jersey || a.jersey_number,
       nickname: a.nickname,
       height: a.height,
       weight: a.weight,
-      date_of_birth: a.date_of_birth,
+      date_of_birth: a.date_of_birth || a.dob,
       velocity_max: a.velocity_max,
       acceleration_max: a.acceleration_max,
       heart_rate_max: a.heart_rate_max,
       player_load_max: a.player_load_max,
-      tags: a.tags,
-      tag_list: a.tags,
+      tags: Array.isArray(a.tags) ? a.tags : [],
+      tag_list: Array.isArray(a.tags) ? a.tags : [],
       amstats_organization_id: amstatsOrgId,
       integration_connection_id: connectionId,
       provider: 'catapult',
@@ -275,16 +313,17 @@ class CatapultConnectServerService {
    */
   public async fetchActivitiesLive(creds?: CatapultConnectCredentials): Promise<CatapultActivityRecord[]> {
     const test = await this.testConnection(creds);
-    const rawActs = test.endpoints.activities.rawSampleJson || [];
+    const rawActs = test.endpoints.activities.rawSampleJson;
+    const actList: any[] = Array.isArray(rawActs) ? rawActs : (rawActs?.data && Array.isArray(rawActs.data) ? rawActs.data : []);
     const nowIso = new Date().toISOString();
 
-    return rawActs.map((act: any) => ({
-      id: act.id,
-      name: act.name,
-      start_time: act.start_time,
-      end_time: act.end_time,
-      athletes_count: act.athletes_count,
-      modified_at: act.modified_at,
+    return actList.map((act: any) => ({
+      id: String(act.id),
+      name: act.name || 'Actividad Catapult',
+      start_time: act.start_time || act.startTime || nowIso,
+      end_time: act.end_time || act.endTime || nowIso,
+      athletes_count: act.athletes_count || act.athletesCount || 0,
+      modified_at: act.modified_at || act.modifiedAt,
       synchronized_at: nowIso,
     }));
   }
@@ -294,16 +333,17 @@ class CatapultConnectServerService {
    */
   public async fetchParametersLive(creds?: CatapultConnectCredentials): Promise<CatapultParameterRecord[]> {
     const test = await this.testConnection(creds);
-    const rawParams = test.endpoints.parameters.rawSampleJson || [];
+    const rawParams = test.endpoints.parameters.rawSampleJson;
+    const paramList: any[] = Array.isArray(rawParams) ? rawParams : (rawParams?.data && Array.isArray(rawParams.data) ? rawParams.data : []);
 
-    return rawParams.map((p: any) => ({
-      id: p.id,
-      parameter_type_id: p.parameter_type_id,
-      name: p.name,
-      original_name: p.original_name,
-      slug: p.slug,
-      calculation: p.calculation,
-      unit: p.unit,
+    return paramList.map((p: any) => ({
+      id: String(p.id),
+      parameter_type_id: p.parameter_type_id || p.parameterTypeId || 1,
+      name: p.name || p.slug || 'Parámetro Catapult',
+      original_name: p.original_name || p.name || p.slug,
+      slug: p.slug || p.name,
+      calculation: p.calculation || 'sum',
+      unit: p.unit || 'm',
     }));
   }
 }
