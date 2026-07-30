@@ -278,74 +278,127 @@ export function DashboardEditorDrawer({ isOpen, dashboard, onClose, onDashboardU
 
                   {/* Widget Options */}
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
-                    <div className="field" style={{ gridColumn: 'span 2' }}>
-                      <label style={{ fontSize: '11px', color: '#38BDF8', fontWeight: 600 }}>Métrica Principal</label>
-                      <select
-                        style={{ fontSize: '12px', padding: '0.4rem 0.6rem', backgroundColor: '#151B2D', color: '#F8FAFC' }}
-                        value={widget.metricInternalId}
-                        onChange={e => {
-                          const newMetricId = e.target.value;
-                          const newDef = catalog.find(m => m.internalId === newMetricId);
-                          const updatedWidgets = activeDashboard.widgets.map(w => {
-                            if (w.id === widget.id) {
-                              return {
-                                ...w,
-                                metricInternalId: newMetricId,
-                                customTitle: newDef?.spanishDisplayName || w.customTitle,
-                              };
-                            }
-                            return w;
-                          });
-                          setActiveDashboard({ ...activeDashboard, widgets: updatedWidgets });
-                        }}
-                      >
-                        {catalog.map(m => (
-                          <option key={m.internalId} value={m.internalId}>
-                            {m.spanishDisplayName} [{m.provider.toUpperCase()}] ({m.unit})
-                          </option>
-                        ))}
-                      </select>
+                    {/* Primary Metric Panel */}
+                    <div style={{ gridColumn: 'span 2', backgroundColor: 'rgba(56, 189, 248, 0.06)', border: '1px solid rgba(56, 189, 248, 0.2)', borderRadius: '8px', padding: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                      <span style={{ fontSize: '11px', color: '#38BDF8', fontWeight: 700 }}>🔹 Métrica Principal (Métrica 1)</span>
+                      
+                      <div className="field">
+                        <label style={{ fontSize: '10px' }}>Seleccionar Métrica</label>
+                        <select
+                          style={{ fontSize: '12px', padding: '0.35rem 0.6rem', backgroundColor: '#151B2D', color: '#F8FAFC' }}
+                          value={widget.metricInternalId}
+                          onChange={e => {
+                            const newMetricId = e.target.value;
+                            const newDef = catalog.find(m => m.internalId === newMetricId);
+                            const updatedWidgets = activeDashboard.widgets.map(w => {
+                              if (w.id === widget.id) {
+                                return {
+                                  ...w,
+                                  metricInternalId: newMetricId,
+                                  customTitle: newDef?.spanishDisplayName || w.customTitle,
+                                };
+                              }
+                              return w;
+                            });
+                            setActiveDashboard({ ...activeDashboard, widgets: updatedWidgets });
+                          }}
+                        >
+                          {catalog.map(m => (
+                            <option key={m.internalId} value={m.internalId}>
+                              {m.spanishDisplayName} [{m.provider.toUpperCase()}] ({m.unit})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+                        <div className="field">
+                          <label style={{ fontSize: '10px' }}>Tipo de Gráfico (Métrica 1)</label>
+                          <select
+                            style={{ fontSize: '11px', padding: '0.35rem 0.5rem' }}
+                            value={widget.visualization}
+                            onChange={e => handleUpdateWidgetProp(widget.id, 'visualization', e.target.value as any)}
+                          >
+                            {visualizationOptions.map(opt => (
+                              <option key={opt.value} value={opt.value}>{opt.label}</option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="field">
+                          <label style={{ fontSize: '10px' }}>Agregación Estadística</label>
+                          <select
+                            style={{ fontSize: '11px', padding: '0.35rem 0.5rem' }}
+                            value={widget.aggregation}
+                            onChange={e => handleUpdateWidgetProp(widget.id, 'aggregation', e.target.value as any)}
+                          >
+                            {aggregations.map(opt => (
+                              <option key={opt.value} value={opt.value}>{opt.label}</option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
                     </div>
 
-                    <div className="field" style={{ gridColumn: 'span 2' }}>
-                      <label style={{ fontSize: '11px', color: '#22C55E', fontWeight: 600 }}>
-                        Métrica Secundaria (Opcional - Gráfico Híbrido Combo Barras + Líneas)
-                      </label>
-                      <select
-                        style={{ fontSize: '12px', padding: '0.4rem 0.6rem', backgroundColor: '#151B2D', color: '#F8FAFC' }}
-                        value={widget.secondaryMetricInternalId || ''}
-                        onChange={e => handleUpdateWidgetProp(widget.id, 'secondaryMetricInternalId', e.target.value || undefined)}
-                      >
-                        <option value="">Ninguna (Métrica Única)</option>
-                        {catalog.map(m => (
-                          <option key={m.internalId} value={m.internalId}>
-                            + {m.spanishDisplayName} [{m.provider.toUpperCase()}] ({m.unit})
-                          </option>
-                        ))}
-                      </select>
+                    {/* Secondary Metric Panel (Combo / Dual Axis) */}
+                    <div style={{ gridColumn: 'span 2', backgroundColor: 'rgba(34, 197, 94, 0.06)', border: '1px solid rgba(34, 197, 94, 0.2)', borderRadius: '8px', padding: '0.75rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                      <span style={{ fontSize: '11px', color: '#22C55E', fontWeight: 700 }}>🔸 Métrica Secundaria (Opcional - Gráfico Híbrido Combo)</span>
+
+                      <div className="field">
+                        <label style={{ fontSize: '10px' }}>Seleccionar Métrica Secundaria</label>
+                        <select
+                          style={{ fontSize: '12px', padding: '0.35rem 0.6rem', backgroundColor: '#151B2D', color: '#F8FAFC' }}
+                          value={widget.secondaryMetricInternalId || ''}
+                          onChange={e => handleUpdateWidgetProp(widget.id, 'secondaryMetricInternalId', e.target.value || undefined)}
+                        >
+                          <option value="">Ninguna (Métrica Única)</option>
+                          {catalog.map(m => (
+                            <option key={m.internalId} value={m.internalId}>
+                              + {m.spanishDisplayName} [{m.provider.toUpperCase()}] ({m.unit})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {widget.secondaryMetricInternalId && (
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
+                          <div className="field">
+                            <label style={{ fontSize: '10px' }}>Tipo de Gráfico (Métrica 2)</label>
+                            <select
+                              style={{ fontSize: '11px', padding: '0.35rem 0.5rem' }}
+                              value={widget.secondaryVisualization || 'line'}
+                              onChange={e => handleUpdateWidgetProp(widget.id, 'secondaryVisualization', e.target.value as any)}
+                            >
+                              {visualizationOptions.map(opt => (
+                                <option key={opt.value} value={opt.value}>{opt.label}</option>
+                              ))}
+                            </select>
+                          </div>
+
+                          <div className="field">
+                            <label style={{ fontSize: '10px' }}>Agregación Estadística (Métrica 2)</label>
+                            <select
+                              style={{ fontSize: '11px', padding: '0.35rem 0.5rem' }}
+                              value={widget.secondaryAggregation || 'max'}
+                              onChange={e => handleUpdateWidgetProp(widget.id, 'secondaryAggregation', e.target.value as any)}
+                            >
+                              {aggregations.map(opt => (
+                                <option key={opt.value} value={opt.value}>{opt.label}</option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     <div className="field">
-                      <label style={{ fontSize: '11px' }}>Título del Widget</label>
+                      <label style={{ fontSize: '11px' }}>Título Personalizado del Widget</label>
                       <input
                         type="text"
                         style={{ fontSize: '12px', padding: '0.4rem 0.6rem' }}
                         value={widget.customTitle || ''}
                         onChange={e => handleUpdateWidgetProp(widget.id, 'customTitle', e.target.value)}
                       />
-                    </div>
-
-                    <div className="field">
-                      <label style={{ fontSize: '11px' }}>Visualización BI</label>
-                      <select
-                        style={{ fontSize: '12px', padding: '0.4rem 0.6rem' }}
-                        value={widget.visualization}
-                        onChange={e => handleUpdateWidgetProp(widget.id, 'visualization', e.target.value as any)}
-                      >
-                        {visualizationOptions.map(opt => (
-                          <option key={opt.value} value={opt.value}>{opt.label}</option>
-                        ))}
-                      </select>
                     </div>
 
                     <div className="field">
@@ -356,19 +409,6 @@ export function DashboardEditorDrawer({ isOpen, dashboard, onClose, onDashboardU
                         onChange={e => handleUpdateWidgetProp(widget.id, 'size', e.target.value as any)}
                       >
                         {widgetSizes.map(opt => (
-                          <option key={opt.value} value={opt.value}>{opt.label}</option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="field">
-                      <label style={{ fontSize: '11px' }}>Agregación Estadística</label>
-                      <select
-                        style={{ fontSize: '12px', padding: '0.4rem 0.6rem' }}
-                        value={widget.aggregation}
-                        onChange={e => handleUpdateWidgetProp(widget.id, 'aggregation', e.target.value as any)}
-                      >
-                        {aggregations.map(opt => (
                           <option key={opt.value} value={opt.value}>{opt.label}</option>
                         ))}
                       </select>

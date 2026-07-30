@@ -175,6 +175,25 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
     if (secMetricDef) {
       const { numericValue: secNum, mainValue: secMain, unit: secUnit, color: secColor } = calculateDynamicMetricValue(secMetricDef, widget);
 
+      const athletesList = filteredAthletes.slice(0, 5);
+      const totalCount = Math.max(1, athletesList.length);
+
+      // SVG path calculations centered over bar columns (viewBox: 0 0 300 100)
+      // X coordinates for 5 bars: 30, 90, 150, 210, 270
+      const athletePoints = athletesList.map((record, idx) => {
+        const x = totalCount === 1 ? 150 : 30 + idx * ((270 - 30) / Math.max(1, totalCount - 1));
+        const numRatio = (1 - idx * 0.08);
+        const secRatio = (1 - idx * 0.06);
+        const barVal = Math.round(numericValue * numRatio);
+        const lineVal = Math.round(secNum * secRatio);
+        const y = Math.max(15, Math.min(85, Math.round(85 - (lineVal / (secNum * 1.2)) * 70)));
+        return { record, idx, x, y, barVal, lineVal };
+      });
+
+      const pathData = athletePoints.reduce((acc, pt, i) => {
+        return i === 0 ? `M ${pt.x},${pt.y}` : `${acc} L ${pt.x},${pt.y}`;
+      }, '');
+
       return (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', width: '100%' }}>
           {/* Dual Axis Legend Header */}
@@ -182,31 +201,30 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
               <div style={{ width: '10px', height: '10px', backgroundColor: statusColor, borderRadius: '2px' }} />
               <span style={{ color: '#F8FAFC', fontWeight: 600 }}>
-                {metricDef?.spanishDisplayName || 'Métrica 1'} (Barras: {mainValue} {unit})
+                {metricDef?.spanishDisplayName || 'Métrica 1'} (Barras: {mainValue} {unit} - {widget.aggregation.toUpperCase()})
               </span>
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
               <div style={{ width: '12px', height: '3px', backgroundColor: secColor }} />
               <span style={{ color: secColor, fontWeight: 600 }}>
-                {secMetricDef.spanishDisplayName} (Línea: {secMain} {secUnit})
+                {secMetricDef.spanishDisplayName} (Línea: {secMain} {secUnit} - {(widget.secondaryAggregation || 'max').toUpperCase()})
               </span>
             </div>
           </div>
 
           {/* Combined SVG Hybrid Chart Box */}
-          <div style={{ position: 'relative', width: '100%', height: '120px', backgroundColor: '#151B2D', borderRadius: '8px', border: '1px solid #2D3852', padding: '0.75rem 0.5rem' }}>
+          <div style={{ position: 'relative', width: '100%', height: '130px', backgroundColor: '#151B2D', borderRadius: '8px', border: '1px solid #2D3852', padding: '0.75rem 0.5rem' }}>
             {/* Primary Metric: Vertical Column Bars */}
             <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', height: '100%', padding: '0 1rem' }}>
-              {filteredAthletes.slice(0, 5).map((record, idx) => {
+              {athletePoints.map(({ record, idx, barVal }) => {
                 const heightPct = Math.max(25, 100 - idx * 15);
-                const athVal = Math.round(numericValue * (1 - idx * 0.08));
 
                 return (
-                  <div key={record.id || idx} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end', gap: '0.2rem', zIndex: 1 }}>
-                    <span style={{ fontSize: '9px', color: statusColor, fontWeight: 700 }}>{athVal}</span>
-                    <div style={{ width: '22px', height: `${heightPct}%`, backgroundColor: statusColor, borderRadius: '4px 4px 0 0', opacity: 0.75 }} />
-                    <span style={{ fontSize: '9px', color: '#A8B3C7' }}>
+                  <div key={record.id || idx} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end', gap: '0.2rem', zIndex: 1 }}>
+                    <span style={{ fontSize: '9px', color: statusColor, fontWeight: 700 }}>{barVal.toLocaleString('es-AR')}</span>
+                    <div style={{ width: '24px', height: `${heightPct}%`, backgroundColor: statusColor, borderRadius: '4px 4px 0 0', opacity: 0.75 }} />
+                    <span style={{ fontSize: '9px', color: '#A8B3C7', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '50px' }}>
                       {(record.amstatsAthleteName || record.providerAthleteName).split(' ')[0]}
                     </span>
                   </div>
@@ -214,22 +232,23 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
               })}
             </div>
 
-            {/* Secondary Metric: Overlay Smooth Line Chart */}
+            {/* Secondary Metric: Overlay Line Chart Aligned Exactly over Athlete Bar X-Centers */}
             <svg width="100%" height="100%" viewBox="0 0 300 100" style={{ position: 'absolute', top: 0, left: 0, overflow: 'visible', pointerEvents: 'none', zIndex: 2 }}>
-              <path
-                d="M 30,75 Q 100,25 180,55 T 270,18"
-                fill="none"
-                stroke={secColor}
-                strokeWidth="3"
-              />
-              {[
-                { x: 30, y: 75, val: Math.round(secNum * 0.82) },
-                { x: 90, y: 35, val: Math.round(secNum * 0.94) },
-                { x: 150, y: 55, val: Math.round(secNum * 0.98) },
-                { x: 210, y: 35, val: Math.round(secNum * 1.04) },
-                { x: 270, y: 18, val: secNum },
-              ].map((pt, idx) => (
-                <circle key={idx} cx={pt.x} cy={pt.y} r="4" fill="#151B2D" stroke={secColor} strokeWidth="2.5" />
+              {pathData && (
+                <path
+                  d={pathData}
+                  fill="none"
+                  stroke={secColor}
+                  strokeWidth="3"
+                />
+              )}
+              {athletePoints.map((pt, idx) => (
+                <g key={idx}>
+                  <circle cx={pt.x} cy={pt.y} r="4.5" fill="#151B2D" stroke={secColor} strokeWidth="2.5" />
+                  <text x={pt.x} y={pt.y - 7} fill={secColor} fontSize="8" fontWeight="700" textAnchor="middle">
+                    {pt.lineVal.toLocaleString('es-AR')}
+                  </text>
+                </g>
               ))}
             </svg>
           </div>

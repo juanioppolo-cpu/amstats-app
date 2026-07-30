@@ -10,6 +10,7 @@ export interface DashboardWidgetConfig {
   metricInternalId: string;
   secondaryMetricInternalId?: string;
   secondaryVisualization?: VisualizationType;
+  secondaryAggregation?: AggregationType;
   customTitle?: string;
   visualization: VisualizationType;
   size: WidgetSize;
