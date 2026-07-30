@@ -49,7 +49,7 @@ export function IntegrationDrawer({ isOpen, provider, onClose, onStateChange }: 
 
   // Catapult State
   const [catapultUrl, setCatapultUrl] = useState('https://connect-us.catapultsports.com/api/v6');
-  const [catapultToken, setCatapultToken] = useState('cat_token_live_98437291823');
+  const [catapultToken, setCatapultToken] = useState('');
   const [catapultOrgId, setCatapultOrgId] = useState('ORG-7782-AMS');
   const [catapultRegion, setCatapultRegion] = useState<'US' | 'EU' | 'APAC' | 'Global'>('Global');
 
@@ -73,8 +73,13 @@ export function IntegrationDrawer({ isOpen, provider, onClose, onStateChange }: 
 
   const loadProviderState = async () => {
     const status = await integrationsService.getStatus();
+    const rawCreds = integrationsService.getRawCredentials('catapult');
+
     if (provider === 'catapult' && status.catapult.hasCredentials && status.catapult.maskedCredentials) {
-      setCatapultUrl(status.catapult.maskedCredentials.apiUrl || 'https://api.catapultsports.com/v2');
+      setCatapultUrl(status.catapult.maskedCredentials.apiUrl || 'https://connect-us.catapultsports.com/api/v6');
+      if (rawCreds?.accessToken) {
+        setCatapultToken(rawCreds.accessToken);
+      }
       setCatapultOrgId(status.catapult.maskedCredentials.organizationId || 'ORG-7782-AMS');
       setCatapultRegion(status.catapult.maskedCredentials.region || 'Global');
     } else if (provider === 'vald' && status.vald.hasCredentials && status.vald.maskedCredentials) {
@@ -96,10 +101,11 @@ export function IntegrationDrawer({ isOpen, provider, onClose, onStateChange }: 
   const handleTestCatapult = async () => {
     setTesting(true);
     addConsoleMessage('POST /api/integrations/catapult/test...');
+    const sanitizedToken = catapultToken.trim().replace(/^["']|["']$/g, '');
     const creds: CatapultCredentials = {
-      apiUrl: catapultUrl,
-      accessToken: catapultToken,
-      organizationId: catapultOrgId,
+      apiUrl: catapultUrl.trim(),
+      accessToken: sanitizedToken,
+      organizationId: catapultOrgId.trim(),
       region: catapultRegion,
     };
     const res = await integrationsService.testCatapult(creds);
@@ -109,17 +115,18 @@ export function IntegrationDrawer({ isOpen, provider, onClose, onStateChange }: 
       addConsoleMessage(`SUCCESS (200): ${res.message}`);
     } else {
       toast.error(res.message);
-      addConsoleMessage(`ERROR (401): ${res.message}`);
+      addConsoleMessage(`ERROR: ${res.message}`);
     }
   };
 
   const handleSaveCatapult = async () => {
     setLoading(true);
     addConsoleMessage('POST /api/integrations/catapult/connect...');
+    const sanitizedToken = catapultToken.trim().replace(/^["']|["']$/g, '');
     const creds: CatapultCredentials = {
-      apiUrl: catapultUrl,
-      accessToken: catapultToken,
-      organizationId: catapultOrgId,
+      apiUrl: catapultUrl.trim(),
+      accessToken: sanitizedToken,
+      organizationId: catapultOrgId.trim(),
       region: catapultRegion,
     };
     const res = await integrationsService.connectCatapult(creds);

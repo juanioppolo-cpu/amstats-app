@@ -194,6 +194,10 @@ class IntegrationsBackendAdapter {
     return [...this.logs];
   }
 
+  public getRawCredentials(provider: 'catapult' | 'vald') {
+    return this.state[provider].credentials;
+  }
+
   // =========================================================================
   // CATAPULT PROVIDER ADAPTER
   // =========================================================================
