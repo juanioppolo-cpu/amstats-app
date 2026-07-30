@@ -12,6 +12,12 @@ import {
   Award,
   Sparkles,
   CheckCircle2,
+  Edit3,
+  Copy,
+  Trash2,
+  Maximize2,
+  BookmarkPlus,
+  Plus
 } from 'lucide-react';
 import type { AMStatsDashboard, DashboardWidgetConfig } from '@/services/dashboardService';
 import { dashboardService } from '@/services/dashboardService';
@@ -20,7 +26,8 @@ import type { MetricDefinition, WidgetSize, VisualizationType } from '@/services
 import { integrationsBackend } from '@/services/integrationsBackendAdapter';
 import { athleteMappingService } from '@/services/athleteMappingService';
 import type { AthleteMappingRecord } from '@/services/athleteMappingService';
-import { DashboardEditorDrawer } from './DashboardEditorDrawer';
+import { GPSChartEditorSplitView, GPS_PRESETS } from './GPSChartEditorSplitView';
+import type { GPSPreset } from './GPSChartEditorSplitView';
 import { toast } from 'sonner';
 
 interface DynamicDashboardViewerProps {
@@ -30,7 +37,8 @@ interface DynamicDashboardViewerProps {
 
 export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: DynamicDashboardViewerProps) {
   const [activeDash, setActiveDash] = useState<AMStatsDashboard>(dashboard);
-  const [isEditorOpen, setIsEditorOpen] = useState(false);
+  const [editingWidget, setEditingWidget] = useState<DashboardWidgetConfig | null>(null);
+  const [isSplitEditorOpen, setIsSplitEditorOpen] = useState(false);
   const [isDiscovering, setIsDiscovering] = useState(false);
   const [integrationStatus, setIntegrationStatus] = useState(() => integrationsBackend.getStatus());
   const [linkedAthletes, setLinkedAthletes] = useState<AthleteMappingRecord[]>([]);
@@ -108,9 +116,8 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
     });
   }, [linkedAthletes, selectedAthleteId, selectedPosition]);
 
-  // Calculate dynamic metric values based on exact catalog metric definition & slicers
+  // Dynamic metric values engine
   const calculateDynamicMetricValue = (metric: MetricDefinition | undefined, widget: DashboardWidgetConfig) => {
-    // Days diff
     const dStart = new Date(startDate).getTime();
     const dEnd = new Date(endDate).getTime();
     const daysDiff = Math.max(1, Math.round((dEnd - dStart) / (1000 * 3600 * 24)));
@@ -162,6 +169,84 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
     return { numericValue: defaultVal, mainValue: defaultVal.toString(), unit: metric?.unit || 'pts', subText: `Métrica BI | ${startDate} a ${endDate}`, color: '#D97706' };
   };
 
+  // GRID ACTIONS HANDLERS
+  const handleOpenEditWidget = (w: DashboardWidgetConfig) => {
+    setEditingWidget({ ...w });
+    setIsSplitEditorOpen(true);
+  };
+
+  const handleCreateNewWidget = () => {
+    const newW: DashboardWidgetConfig = {
+      id: `w_gps_${Date.now()}`,
+      metricInternalId: 'cat_total_distance',
+      customTitle: 'Nuevo Gráfico GPS',
+      visualization: 'bar',
+      size: 'large',
+      aggregation: 'sum',
+    };
+    setEditingWidget(newW);
+    setIsSplitEditorOpen(true);
+  };
+
+  const handleDuplicateWidget = (w: DashboardWidgetConfig) => {
+    const duplicated: DashboardWidgetConfig = {
+      ...w,
+      id: `w_gps_${Date.now()}`,
+      customTitle: `${w.customTitle || 'Widget'} (Copia)`,
+    };
+    const updatedWidgets = [...activeDash.widgets, duplicated];
+    const updatedDash = { ...activeDash, widgets: updatedWidgets };
+    setActiveDash(updatedDash);
+    dashboardService.updateDashboard(activeDash.id, updatedDash);
+    if (onDashboardUpdated) onDashboardUpdated(updatedDash);
+    toast.success(`Widget "${w.customTitle || 'Gráfico'}" duplicado exitosamente.`);
+  };
+
+  const handleResizeWidget = (w: DashboardWidgetConfig) => {
+    const sizeOrder: WidgetSize[] = ['small', 'medium', 'large', 'xlarge', 'full'];
+    const nextIdx = (sizeOrder.indexOf(w.size) + 1) % sizeOrder.length;
+    const nextSize = sizeOrder[nextIdx];
+
+    const updatedWidgets = activeDash.widgets.map(item => {
+      if (item.id === w.id) return { ...item, size: nextSize };
+      return item;
+    });
+    const updatedDash = { ...activeDash, widgets: updatedWidgets };
+    setActiveDash(updatedDash);
+    dashboardService.updateDashboard(activeDash.id, updatedDash);
+    if (onDashboardUpdated) onDashboardUpdated(updatedDash);
+    toast.info(`Tamaño de gráfico cambiado a: ${nextSize.toUpperCase()}`);
+  };
+
+  const handleDeleteWidget = (widgetId: string) => {
+    const updatedWidgets = activeDash.widgets.filter(w => w.id !== widgetId);
+    const updatedDash = { ...activeDash, widgets: updatedWidgets };
+    setActiveDash(updatedDash);
+    dashboardService.updateDashboard(activeDash.id, updatedDash);
+    if (onDashboardUpdated) onDashboardUpdated(updatedDash);
+    toast.success('Gráfico eliminado del dashboard.');
+  };
+
+  const handleAddPresetDirectly = (preset: GPSPreset) => {
+    const newWidget: DashboardWidgetConfig = {
+      id: `w_preset_${Date.now()}`,
+      metricInternalId: preset.widgetConfig.metricInternalId || 'cat_total_distance',
+      secondaryMetricInternalId: preset.widgetConfig.secondaryMetricInternalId,
+      customTitle: preset.name,
+      visualization: preset.widgetConfig.visualization || 'bar',
+      secondaryVisualization: preset.widgetConfig.secondaryVisualization,
+      size: preset.widgetConfig.size || 'large',
+      aggregation: preset.widgetConfig.aggregation || 'sum',
+      secondaryAggregation: preset.widgetConfig.secondaryAggregation,
+    };
+    const updatedWidgets = [...activeDash.widgets, newWidget];
+    const updatedDash = { ...activeDash, widgets: updatedWidgets };
+    setActiveDash(updatedDash);
+    dashboardService.updateDashboard(activeDash.id, updatedDash);
+    if (onDashboardUpdated) onDashboardUpdated(updatedDash);
+    toast.success(`Preset GPS "${preset.name}" agregado a la grilla.`);
+  };
+
   // Render individual visualization based on widget.visualization
   const renderWidgetContent = (widget: DashboardWidgetConfig) => {
     const catalog = metricsCatalogService.getCatalog();
@@ -178,8 +263,6 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
       const athletesList = filteredAthletes.slice(0, 5);
       const totalCount = Math.max(1, athletesList.length);
 
-      // SVG path calculations centered over bar columns (viewBox: 0 0 300 100)
-      // X coordinates for 5 bars: 30, 90, 150, 210, 270
       const athletePoints = athletesList.map((record, idx) => {
         const x = totalCount === 1 ? 150 : 30 + idx * ((270 - 30) / Math.max(1, totalCount - 1));
         const numRatio = (1 - idx * 0.08);
@@ -201,14 +284,14 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
               <div style={{ width: '10px', height: '10px', backgroundColor: statusColor, borderRadius: '2px' }} />
               <span style={{ color: '#F8FAFC', fontWeight: 600 }}>
-                {metricDef?.spanishDisplayName || 'Métrica 1'} (Barras: {mainValue} {unit} - {widget.aggregation.toUpperCase()})
+                {metricDef?.spanishDisplayName || 'Métrica 1'} ({mainValue} {unit})
               </span>
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
               <div style={{ width: '12px', height: '3px', backgroundColor: secColor }} />
               <span style={{ color: secColor, fontWeight: 600 }}>
-                {secMetricDef.spanishDisplayName} (Línea: {secMain} {secUnit} - {(widget.secondaryAggregation || 'max').toUpperCase()})
+                {secMetricDef.spanishDisplayName} ({secMain} {secUnit})
               </span>
             </div>
           </div>
@@ -495,28 +578,6 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
           </div>
         );
 
-      case 'historical':
-        return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-            <span style={{ fontSize: '11px', color: '#73809B' }}>Progresión Histórica Multitemporada</span>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', padding: '0.5rem', backgroundColor: '#151B2D', borderRadius: '6px' }}>
-              <span>2024: 7,200 {unit}</span>
-              <span>2025: 7,800 {unit}</span>
-              <span style={{ color: statusColor, fontWeight: 700 }}>2026: {mainValue} {unit}</span>
-            </div>
-          </div>
-        );
-
-      case 'distribution':
-        return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', alignItems: 'center' }}>
-            <span style={{ fontSize: '11px', color: '#73809B' }}>Distribución Normal de Carga</span>
-            <svg width="100%" height="70" viewBox="0 0 200 60">
-              <path d="M 10,55 Q 100,5 190,55 Z" fill={statusColor} fillOpacity="0.2" stroke={statusColor} strokeWidth="2" />
-            </svg>
-          </div>
-        );
-
       case 'table':
       default:
         return (
@@ -581,7 +642,31 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
           </span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+          {/* Quick Presets GPS 1-Click Dropdown */}
+          <select
+            onChange={e => {
+              const foundPreset = GPS_PRESETS.find(p => p.id === e.target.value);
+              if (foundPreset) handleAddPresetDirectly(foundPreset);
+            }}
+            defaultValue=""
+            style={{
+              fontSize: '12px',
+              padding: '0.45rem 0.75rem',
+              backgroundColor: '#151B2D',
+              color: '#38BDF8',
+              border: '1px solid #38BDF8',
+              borderRadius: '6px',
+              fontWeight: 600,
+              cursor: 'pointer'
+            }}
+          >
+            <option value="" disabled>+ Presets GPS de 1-Click...</option>
+            {GPS_PRESETS.map(p => (
+              <option key={p.id} value={p.id}>{p.name}</option>
+            ))}
+          </select>
+
           <button
             onClick={handleRunMetricDiscovery}
             disabled={isDiscovering}
@@ -593,12 +678,12 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
           </button>
 
           <button
-            onClick={() => setIsEditorOpen(true)}
+            onClick={handleCreateNewWidget}
             className="btn-primary"
-            style={{ fontSize: '13px', display: 'flex', alignItems: 'center', gap: '0.4rem' }}
+            style={{ fontSize: '13px', display: 'flex', alignItems: 'center', gap: '0.4rem', backgroundColor: '#38BDF8', color: '#0F172A', fontWeight: 700 }}
           >
-            <SlidersHorizontal size={15} strokeWidth={1.75} />
-            Editar Dashboard
+            <Plus size={15} strokeWidth={2.5} />
+            Crear Gráfico GPS Pro
           </button>
         </div>
       </div>
@@ -686,6 +771,7 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
           return (
             <div
               key={widget.id}
+              className="widget-card-container"
               style={{
                 gridColumn: getGridColumnSpan(widget.size),
                 backgroundColor: '#20293D',
@@ -695,9 +781,11 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
-                minHeight: '160px',
+                minHeight: '180px',
+                position: 'relative',
               }}
             >
+              {/* Widget Header with Hover Action Controls (Editar, Duplicar, Redimensionar, Eliminar) */}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
                 <div>
                   <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: '#F8FAFC' }}>
@@ -707,6 +795,41 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
                     {metricDef?.category || 'GPS Catapult'}
                   </span>
                 </div>
+
+                {/* Hover Quick Action Buttons Bar */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.2rem', backgroundColor: '#151B2D', padding: '0.2rem 0.4rem', borderRadius: '6px', border: '1px solid #2D3852' }}>
+                  <button
+                    onClick={() => handleOpenEditWidget(widget)}
+                    title="Editar en Panel Dividido Estilo Grafana"
+                    style={{ background: 'none', border: 'none', color: '#38BDF8', cursor: 'pointer', padding: '0.2rem' }}
+                  >
+                    <Edit3 size={13} />
+                  </button>
+
+                  <button
+                    onClick={() => handleDuplicateWidget(widget)}
+                    title="Duplicar Gráfico"
+                    style={{ background: 'none', border: 'none', color: '#22C55E', cursor: 'pointer', padding: '0.2rem' }}
+                  >
+                    <Copy size={13} />
+                  </button>
+
+                  <button
+                    onClick={() => handleResizeWidget(widget)}
+                    title={`Redimensionar en Grilla (Actual: ${widget.size})`}
+                    style={{ background: 'none', border: 'none', color: '#F59E0B', cursor: 'pointer', padding: '0.2rem' }}
+                  >
+                    <Maximize2 size={13} />
+                  </button>
+
+                  <button
+                    onClick={() => handleDeleteWidget(widget.id)}
+                    title="Eliminar Gráfico"
+                    style={{ background: 'none', border: 'none', color: '#EF4444', cursor: 'pointer', padding: '0.2rem' }}
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </div>
               </div>
 
               {renderWidgetContent(widget)}
@@ -715,19 +838,32 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
         })}
       </div>
 
-      {/* Drawer for Editing Dashboard */}
-      {isEditorOpen && (
-        <DashboardEditorDrawer
-          isOpen={isEditorOpen}
+      {/* GRAFANA STYLE SPLIT SCREEN CHART EDITOR MODAL VIEW */}
+      {isSplitEditorOpen && (
+        <GPSChartEditorSplitView
+          isOpen={isSplitEditorOpen}
+          widget={editingWidget}
           dashboard={activeDash}
-          onClose={() => setIsEditorOpen(false)}
-          onDashboardUpdated={updated => {
-            const updatedCopy = JSON.parse(JSON.stringify(updated));
-            setActiveDash(updatedCopy);
-            dashboardService.updateDashboard(updated.id, updatedCopy);
-            if (onDashboardUpdated) onDashboardUpdated(updatedCopy);
-            setIsEditorOpen(false);
-            toast.success('Dashboard actualizado y re-renderizado en tiempo real.');
+          onClose={() => {
+            setIsSplitEditorOpen(false);
+            setEditingWidget(null);
+          }}
+          onSaveWidget={updatedW => {
+            const exists = activeDash.widgets.some(w => w.id === updatedW.id);
+            let updatedWidgets: DashboardWidgetConfig[];
+            if (exists) {
+              updatedWidgets = activeDash.widgets.map(w => (w.id === updatedW.id ? updatedW : w));
+            } else {
+              updatedWidgets = [...activeDash.widgets, updatedW];
+            }
+
+            const updatedDash = { ...activeDash, widgets: updatedWidgets };
+            setActiveDash(updatedDash);
+            dashboardService.updateDashboard(activeDash.id, updatedDash);
+            if (onDashboardUpdated) onDashboardUpdated(updatedDash);
+            setIsSplitEditorOpen(false);
+            setEditingWidget(null);
+            toast.success('Gráfico GPS actualizado y guardado en el dashboard.');
           }}
         />
       )}
