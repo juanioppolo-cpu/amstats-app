@@ -33,6 +33,7 @@ const Home           = lazy(() => import('@/pages/Home'));
 const GameSequencesDashboard = lazy(() => import('@/pages/GameSequencesDashboard'));
 const IntegrationsPage = lazy(() => import('@/pages/IntegrationsPage'));
 const DashboardSingleView  = lazy(() => import('@/pages/DashboardSingleView'));
+const CatapultDevDiagnosticsPage = lazy(() => import('@/pages/CatapultDevDiagnosticsPage'));
 
 import { seedMockForms } from '@/components/forms/mockTemplates';
 import { seedMockDashboards } from '@/components/dashboards/mockDashboards';
@@ -79,6 +80,7 @@ function App() {
               {/* Hub Pages */}
               <Route path="data-entry" element={<DataEntry />} />
               <Route path="carga-de-datos/integraciones" element={<IntegrationsPage />} />
+              <Route path="development/integrations/catapult" element={<CatapultDevDiagnosticsPage />} />
               <Route path="dashboards" element={<DashboardsHub />} />
 
               {/* Master Pages */}

@@ -349,22 +349,12 @@ export function IntegrationDrawer({ isOpen, provider, onClose, onStateChange }: 
               </div>
 
               <div className="field">
-                <label>Access token (API Key)</label>
+                <label>Access token (API Key Catapult Connect)</label>
                 <input
                   type="password"
                   value={catapultToken}
                   onChange={e => setCatapultToken(e.target.value)}
-                  placeholder="Token de autorización..."
-                />
-              </div>
-
-              <div className="field">
-                <label>Organization ID</label>
-                <input
-                  type="text"
-                  value={catapultOrgId}
-                  onChange={e => setCatapultOrgId(e.target.value)}
-                  placeholder="Ej. ORG-7782-AMS"
+                  placeholder="Bearer token de autorización..."
                 />
               </div>
 

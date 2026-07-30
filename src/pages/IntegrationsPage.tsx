@@ -4,6 +4,8 @@ import { Cpu, Activity, RefreshCw, ChevronRight, Settings, Clock, CheckCircle2, 
 import { integrationsService } from '@/services/integrationsService';
 import type { ConnectionStatus, SyncLogEntry } from '@/services/integrationsBackendAdapter';
 import { IntegrationDrawer } from '@/components/integrations/IntegrationDrawer';
+import { CatapultDebugConsoleModal } from '@/components/integrations/CatapultDebugConsoleModal';
+import { Terminal } from 'lucide-react';
 
 export function IntegrationsPage() {
   const navigate = useNavigate();
@@ -11,6 +13,7 @@ export function IntegrationsPage() {
   const [statusState, setStatusState] = useState<any>(null);
   const [logs, setLogs] = useState<SyncLogEntry[]>([]);
   const [activeDrawerProvider, setActiveDrawerProvider] = useState<'catapult' | 'vald' | null>(null);
+  const [isDebugConsoleOpen, setIsDebugConsoleOpen] = useState(false);
 
   useEffect(() => {
     fetchIntegrationsData();
@@ -159,6 +162,13 @@ export function IntegrationsPage() {
                 {statusState?.catapult.syncedRecordsCount || 0} registros sincronizados
               </span>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <button
+                  onClick={() => setIsDebugConsoleOpen(true)}
+                  className="btn-ghost"
+                  style={{ fontSize: '12px', padding: '0.4rem 0.65rem', display: 'flex', alignItems: 'center', gap: '0.3rem', color: '#38BDF8', border: '1px dashed #38BDF8' }}
+                >
+                  <Terminal size={14} /> Consola Debug (Dev)
+                </button>
                 <button
                   onClick={() => setActiveDrawerProvider('catapult')}
                   className="btn-secondary"
@@ -318,6 +328,12 @@ export function IntegrationsPage() {
         provider={activeDrawerProvider}
         onClose={() => setActiveDrawerProvider(null)}
         onStateChange={fetchIntegrationsData}
+      />
+
+      {/* Dev Mode Debug Console Modal */}
+      <CatapultDebugConsoleModal
+        isOpen={isDebugConsoleOpen}
+        onClose={() => setIsDebugConsoleOpen(false)}
       />
 
     </div>
