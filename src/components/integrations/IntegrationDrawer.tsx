@@ -4,6 +4,9 @@ import { integrationsService } from '@/services/integrationsService';
 import type { CatapultCredentials, ValdCredentials } from '@/services/integrationsBackendAdapter';
 import { toast } from 'sonner';
 
+import { AthleteMappingPanel } from './AthleteMappingPanel';
+import { supabase, isSupabaseConfigured } from '@/legacy/lib/supabaseClient';
+
 interface IntegrationDrawerProps {
   isOpen: boolean;
   provider: 'catapult' | 'vald' | null;
@@ -12,9 +15,37 @@ interface IntegrationDrawerProps {
 }
 
 export function IntegrationDrawer({ isOpen, provider, onClose, onStateChange }: IntegrationDrawerProps) {
+  const [activeTab, setActiveTab] = useState<'config' | 'mapping'>('config');
+  const [amstatsAthletes, setAmstatsAthletes] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [testing, setTesting] = useState(false);
+
+  useEffect(() => {
+    const fetchAthletes = async () => {
+      if (!isSupabaseConfigured) {
+        const mockPlayers = [
+          { id: '55555555-1111-1111-1111-111111111111', full_name: 'John Doe', email: 'john.doe@rugby.org', sport: 'rugby', position: 'Apertura' },
+          { id: '66666666-1111-1111-1111-111111111111', full_name: 'Jane Smith', email: 'jane.smith@hockey.org', sport: 'hockey', position: 'Delantera' },
+          { id: '77777777-1111-1111-1111-111111111111', full_name: 'Santiago Gomez', email: 'santiago.gomez@rugby.org', sport: 'rugby', position: 'Pilar' },
+          { id: '88888888-1111-1111-1111-111111111111', full_name: 'Delfina Ortiz', email: 'delfina.ortiz@hockey.org', sport: 'hockey', position: 'Volante' },
+          { id: '99999999-1111-1111-1111-111111111111', full_name: 'Nicolas Gonzalez', email: 'nicolas.gonzalez@rugby.org', sport: 'rugby', position: 'Apertura' },
+          { id: 'aaaa1111-1111-1111-1111-111111111111', full_name: 'Julian Montoya', email: 'julian.montoya@rugby.org', sport: 'rugby', position: 'Hooker' },
+          { id: 'bbbb2222-1111-1111-1111-111111111111', full_name: 'Facundo Isa', email: 'facundo.isa@rugby.org', sport: 'rugby', position: 'Tercera Línea' },
+          { id: 'cccc3333-1111-1111-1111-111111111111', full_name: 'Mateo Carreras', email: 'mateo.carreras@rugby.org', sport: 'rugby', position: 'Wing' },
+        ];
+        setAmstatsAthletes(mockPlayers);
+      } else {
+        try {
+          const { data } = await supabase.from('players').select('*');
+          if (data) setAmstatsAthletes(data);
+        } catch (e) {
+          console.error(e);
+        }
+      }
+    };
+    fetchAthletes();
+  }, []);
 
   // Catapult State
   const [catapultUrl, setCatapultUrl] = useState('https://api.catapultsports.com/v2');
@@ -241,10 +272,10 @@ export function IntegrationDrawer({ isOpen, provider, onClose, onStateChange }: 
             )}
             <div>
               <h2 className="text-h2" style={{ margin: 0, fontSize: '18px' }}>
-                Configuración {provider === 'catapult' ? 'Catapult Sports' : 'VALD Performance'}
+                {provider === 'catapult' ? 'Catapult Sports' : 'VALD Performance'}
               </h2>
               <span className="text-caption" style={{ color: '#A8B3C7' }}>
-                Parámetros de conexión y sincronización de datos
+                Parámetros de conexión y mapeo de atletas
               </span>
             </div>
           </div>
@@ -258,8 +289,51 @@ export function IntegrationDrawer({ isOpen, provider, onClose, onStateChange }: 
           </button>
         </div>
 
+        {/* Tab Navigation */}
+        <div style={{
+          display: 'flex',
+          borderBottom: '1px solid #2D3852',
+          backgroundColor: '#151B2D',
+        }}>
+          <button
+            onClick={() => setActiveTab('config')}
+            style={{
+              flex: 1,
+              padding: '0.75rem',
+              fontSize: '13px',
+              fontWeight: 600,
+              color: activeTab === 'config' ? '#38BDF8' : '#73809B',
+              borderBottom: activeTab === 'config' ? '2px solid #38BDF8' : 'none',
+              backgroundColor: 'transparent',
+              cursor: 'pointer',
+            }}
+          >
+            Configuración API
+          </button>
+          <button
+            onClick={() => setActiveTab('mapping')}
+            style={{
+              flex: 1,
+              padding: '0.75rem',
+              fontSize: '13px',
+              fontWeight: 600,
+              color: activeTab === 'mapping' ? '#38BDF8' : '#73809B',
+              borderBottom: activeTab === 'mapping' ? '2px solid #38BDF8' : 'none',
+              backgroundColor: 'transparent',
+              cursor: 'pointer',
+            }}
+          >
+            Mapeo de Atletas
+          </button>
+        </div>
+
         {/* Drawer Body */}
         <div style={{ flex: 1, padding: '1.5rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+          
+          {activeTab === 'mapping' ? (
+            <AthleteMappingPanel provider={provider} amstatsAthletes={amstatsAthletes} />
+          ) : (
+            <>
           
           {/* CATAPULT FORM FIELDS */}
           {provider === 'catapult' && (
@@ -523,6 +597,8 @@ export function IntegrationDrawer({ isOpen, provider, onClose, onStateChange }: 
               )}
             </div>
           </div>
+          </>
+          )}
 
         </div>
       </div>

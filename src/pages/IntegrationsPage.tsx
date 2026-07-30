@@ -158,14 +158,23 @@ export function IntegrationsPage() {
               <span className="text-caption" style={{ color: '#73809B' }}>
                 {statusState?.catapult.syncedRecordsCount || 0} registros sincronizados
               </span>
-              <button
-                onClick={() => setActiveDrawerProvider('catapult')}
-                className="btn-secondary"
-                style={{ fontSize: '13px', padding: '0.4rem 0.85rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}
-              >
-                <Settings size={14} strokeWidth={1.75} />
-                Configurar
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <button
+                  onClick={() => setActiveDrawerProvider('catapult')}
+                  className="btn-secondary"
+                  style={{ fontSize: '13px', padding: '0.4rem 0.85rem', display: 'flex', alignItems: 'center', gap: '0.35rem', color: '#38BDF8', borderColor: '#38BDF8' }}
+                >
+                  Mapeo de Atletas
+                </button>
+                <button
+                  onClick={() => setActiveDrawerProvider('catapult')}
+                  className="btn-secondary"
+                  style={{ fontSize: '13px', padding: '0.4rem 0.85rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}
+                >
+                  <Settings size={14} strokeWidth={1.75} />
+                  Configurar
+                </button>
+              </div>
             </div>
           </div>
         </div>
