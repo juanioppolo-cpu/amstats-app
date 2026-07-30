@@ -8,6 +8,8 @@ import type {
 export interface DashboardWidgetConfig {
   id: string;
   metricInternalId: string;
+  secondaryMetricInternalId?: string;
+  secondaryVisualization?: VisualizationType;
   customTitle?: string;
   visualization: VisualizationType;
   size: WidgetSize;

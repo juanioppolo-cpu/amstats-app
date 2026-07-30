@@ -278,6 +278,53 @@ export function DashboardEditorDrawer({ isOpen, dashboard, onClose, onDashboardU
 
                   {/* Widget Options */}
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.65rem' }}>
+                    <div className="field" style={{ gridColumn: 'span 2' }}>
+                      <label style={{ fontSize: '11px', color: '#38BDF8', fontWeight: 600 }}>Métrica Principal</label>
+                      <select
+                        style={{ fontSize: '12px', padding: '0.4rem 0.6rem', backgroundColor: '#151B2D', color: '#F8FAFC' }}
+                        value={widget.metricInternalId}
+                        onChange={e => {
+                          const newMetricId = e.target.value;
+                          const newDef = catalog.find(m => m.internalId === newMetricId);
+                          const updatedWidgets = activeDashboard.widgets.map(w => {
+                            if (w.id === widget.id) {
+                              return {
+                                ...w,
+                                metricInternalId: newMetricId,
+                                customTitle: newDef?.spanishDisplayName || w.customTitle,
+                              };
+                            }
+                            return w;
+                          });
+                          setActiveDashboard({ ...activeDashboard, widgets: updatedWidgets });
+                        }}
+                      >
+                        {catalog.map(m => (
+                          <option key={m.internalId} value={m.internalId}>
+                            {m.spanishDisplayName} [{m.provider.toUpperCase()}] ({m.unit})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="field" style={{ gridColumn: 'span 2' }}>
+                      <label style={{ fontSize: '11px', color: '#22C55E', fontWeight: 600 }}>
+                        Métrica Secundaria (Opcional - Gráfico Híbrido Combo Barras + Líneas)
+                      </label>
+                      <select
+                        style={{ fontSize: '12px', padding: '0.4rem 0.6rem', backgroundColor: '#151B2D', color: '#F8FAFC' }}
+                        value={widget.secondaryMetricInternalId || ''}
+                        onChange={e => handleUpdateWidgetProp(widget.id, 'secondaryMetricInternalId', e.target.value || undefined)}
+                      >
+                        <option value="">Ninguna (Métrica Única)</option>
+                        {catalog.map(m => (
+                          <option key={m.internalId} value={m.internalId}>
+                            + {m.spanishDisplayName} [{m.provider.toUpperCase()}] ({m.unit})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
                     <div className="field">
                       <label style={{ fontSize: '11px' }}>Título del Widget</label>
                       <input

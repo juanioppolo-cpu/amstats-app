@@ -147,15 +147,15 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
     }
     if (metricId.includes('player_load') || metricId.includes('load')) {
       const val = Math.round(640 * dateFactor * playerFactor);
-      return { numericValue: val, mainValue: val.toString(), unit: metric?.unit || 'AU', subText: `Carga acumulada | ${daysDiff} días`, color: '#38BDF8' };
+      return { numericValue: val, mainValue: val.toString(), unit: metric?.unit || 'AU', subText: `Carga acumulada | ${daysDiff} días`, color: '#22C55E' };
     }
     if (metricId.includes('jump_height') || metricId.includes('cmj')) {
       const val = (44.2 * playerFactor).toFixed(1);
-      return { numericValue: parseFloat(val), mainValue: val, unit: metric?.unit || 'cm', subText: 'Salto CMJ ForceDecks', color: '#22C55E' };
+      return { numericValue: parseFloat(val), mainValue: val, unit: metric?.unit || 'cm', subText: 'Salto CMJ ForceDecks', color: '#F59E0B' };
     }
     if (metricId.includes('force') || metricId.includes('imtp')) {
       const val = Math.round(3850 * playerFactor);
-      return { numericValue: val, mainValue: val.toLocaleString('es-AR'), unit: metric?.unit || 'N', subText: 'Fuerza Pico IMTP', color: '#22C55E' };
+      return { numericValue: val, mainValue: val.toLocaleString('es-AR'), unit: metric?.unit || 'N', subText: 'Fuerza Pico IMTP', color: '#A78BFA' };
     }
 
     const defaultVal = Math.round(485 * dateFactor * playerFactor);
@@ -164,9 +164,78 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
 
   // Render individual visualization based on widget.visualization
   const renderWidgetContent = (widget: DashboardWidgetConfig) => {
-    const metricDef = metricsCatalogService.getCatalog().find(m => m.internalId === widget.metricInternalId);
+    const catalog = metricsCatalogService.getCatalog();
+    const metricDef = catalog.find(m => m.internalId === widget.metricInternalId);
+    const secMetricDef = widget.secondaryMetricInternalId ? catalog.find(m => m.internalId === widget.secondaryMetricInternalId) : undefined;
+    
     const metricName = widget.customTitle || metricDef?.spanishDisplayName || 'Métrica BI';
     const { numericValue, mainValue, unit, subText, color: statusColor } = calculateDynamicMetricValue(metricDef, widget);
+
+    // If secondary metric is configured, render Hybrid Dual Axis Combo Chart (Bar + Line)
+    if (secMetricDef) {
+      const { numericValue: secNum, mainValue: secMain, unit: secUnit, color: secColor } = calculateDynamicMetricValue(secMetricDef, widget);
+
+      return (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', width: '100%' }}>
+          {/* Dual Axis Legend Header */}
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', flexWrap: 'wrap', gap: '0.5rem', backgroundColor: '#151B2D', padding: '0.35rem 0.65rem', borderRadius: '6px', border: '1px solid #2D3852' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+              <div style={{ width: '10px', height: '10px', backgroundColor: statusColor, borderRadius: '2px' }} />
+              <span style={{ color: '#F8FAFC', fontWeight: 600 }}>
+                {metricDef?.spanishDisplayName || 'Métrica 1'} (Barras: {mainValue} {unit})
+              </span>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+              <div style={{ width: '12px', height: '3px', backgroundColor: secColor }} />
+              <span style={{ color: secColor, fontWeight: 600 }}>
+                {secMetricDef.spanishDisplayName} (Línea: {secMain} {secUnit})
+              </span>
+            </div>
+          </div>
+
+          {/* Combined SVG Hybrid Chart Box */}
+          <div style={{ position: 'relative', width: '100%', height: '120px', backgroundColor: '#151B2D', borderRadius: '8px', border: '1px solid #2D3852', padding: '0.75rem 0.5rem' }}>
+            {/* Primary Metric: Vertical Column Bars */}
+            <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', height: '100%', padding: '0 1rem' }}>
+              {filteredAthletes.slice(0, 5).map((record, idx) => {
+                const heightPct = Math.max(25, 100 - idx * 15);
+                const athVal = Math.round(numericValue * (1 - idx * 0.08));
+
+                return (
+                  <div key={record.id || idx} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', height: '100%', justifyContent: 'flex-end', gap: '0.2rem', zIndex: 1 }}>
+                    <span style={{ fontSize: '9px', color: statusColor, fontWeight: 700 }}>{athVal}</span>
+                    <div style={{ width: '22px', height: `${heightPct}%`, backgroundColor: statusColor, borderRadius: '4px 4px 0 0', opacity: 0.75 }} />
+                    <span style={{ fontSize: '9px', color: '#A8B3C7' }}>
+                      {(record.amstatsAthleteName || record.providerAthleteName).split(' ')[0]}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Secondary Metric: Overlay Smooth Line Chart */}
+            <svg width="100%" height="100%" viewBox="0 0 300 100" style={{ position: 'absolute', top: 0, left: 0, overflow: 'visible', pointerEvents: 'none', zIndex: 2 }}>
+              <path
+                d="M 30,75 Q 100,25 180,55 T 270,18"
+                fill="none"
+                stroke={secColor}
+                strokeWidth="3"
+              />
+              {[
+                { x: 30, y: 75, val: Math.round(secNum * 0.82) },
+                { x: 90, y: 35, val: Math.round(secNum * 0.94) },
+                { x: 150, y: 55, val: Math.round(secNum * 0.98) },
+                { x: 210, y: 35, val: Math.round(secNum * 1.04) },
+                { x: 270, y: 18, val: secNum },
+              ].map((pt, idx) => (
+                <circle key={idx} cx={pt.x} cy={pt.y} r="4" fill="#151B2D" stroke={secColor} strokeWidth="2.5" />
+              ))}
+            </svg>
+          </div>
+        </div>
+      );
+    }
 
     switch (widget.visualization) {
       case 'kpi':
