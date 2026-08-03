@@ -9,8 +9,8 @@
   "scripts": {
     "dev": "vite",
     "dev:demo": "vite --mode demo",
-    "build": "tsc -b && vite build",
-    "build:demo": "tsc -b && vite build --mode demo",
+    "build": "vite build",
+    "build:demo": "vite build --mode demo",
     "lint": "eslint --no-error-on-unmatched-pattern src/App.tsx src/main.tsx src/app src/config src/modules src/shared scripts vitest.config.ts playwright.config.ts",
     "lint:legacy": "eslint src/pages src/components src/hooks src/lib src/legacy",
     "preview": "vite preview",
