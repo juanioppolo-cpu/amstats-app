@@ -444,7 +444,7 @@ export function DynamicDashboardViewer({ dashboard, onDashboardUpdated }: Dynami
               <ScatterChart margin={{ top: 15, right: 30, left: 10, bottom: 20 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" />
                 <XAxis type="number" dataKey="value" name={metricDef?.spanishDisplayName} stroke="#0EA5E9" fontSize={11} tickFormatter={v => `${formatNumberLocal(v)} ${unit}`} />
-                <YAxis type="number" dataKey="secondaryValue" name={secMetricDef?.spanishDisplayName} stroke="#10B981" fontSize={11} tickFormatter={v => `${formatNumberLocal(v)} ${secUnit}`} />
+                <YAxis type="number" dataKey="secondaryValue" name={(secMetricDef as any)?.spanishDisplayName} stroke="#10B981" fontSize={11} tickFormatter={v => `${formatNumberLocal(v)} ${secUnit}`} />
                 <Tooltip cursor={{ strokeDasharray: '3 3' }} content={<CustomSportsTooltip primaryUnit={unit} secondaryUnit={secUnit} />} />
                 <Scatter name="Atletas" data={chartData} fill="#0EA5E9" />
               </ScatterChart>

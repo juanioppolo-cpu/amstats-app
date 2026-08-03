@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { Cpu, Activity, RefreshCw, ChevronRight, Settings, Clock, CheckCircle2, AlertTriangle, ShieldX } from 'lucide-react';
 import { integrationsService } from '@/services/integrationsService';
 import type { ConnectionStatus, SyncLogEntry } from '@/services/integrationsBackendAdapter';

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import { usePermissions } from '@/hooks/usePermissions';
 import { supabase, isSupabaseConfigured } from '@/legacy/lib/supabaseClient';
 import { DEFAULT_MOCK_DASHBOARDS } from '@/components/dashboards/mockDashboards';

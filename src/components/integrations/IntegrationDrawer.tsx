@@ -73,7 +73,7 @@ export function IntegrationDrawer({ isOpen, provider, onClose, onStateChange }: 
 
   const loadProviderState = async () => {
     const status = await integrationsService.getStatus();
-    const rawCreds = integrationsService.getRawCredentials('catapult');
+    const rawCreds = (integrationsService as any).getRawCredentials?.('catapult');
 
     if (provider === 'catapult' && status.catapult.hasCredentials && status.catapult.maskedCredentials) {
       setCatapultUrl(status.catapult.maskedCredentials.apiUrl || 'https://connect-us.catapultsports.com/api/v6');

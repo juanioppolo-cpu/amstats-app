@@ -107,7 +107,7 @@ class MedicalService {
         return [...this.injuries];
       }
 
-      return data.map(item => ({
+      return data.map((item: any) => ({
         id: item.id,
         athleteId: item.athlete_id,
         athleteName: item.athlete_name || 'Atleta Desconocido',

@@ -95,6 +95,10 @@ export default function GameSequencesDashboard() {
     }
   };
 
+  const activeMatchIdParam = searchParams.get('matchId');
+  const activeRivalParam = searchParams.get('rival');
+  const activeRondaParam = searchParams.get('ronda');
+
   // Determine active match with exact ID & Ronda support
   const selectedMatch = useMemo(() => {
     if (activeMatchIdParam) {

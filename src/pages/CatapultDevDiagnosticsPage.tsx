@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router';
 import {
   Terminal,
   ArrowLeft,
@@ -64,9 +64,9 @@ export function CatapultDevDiagnosticsPage() {
     const localMappings = athleteMappingService.getMappings('catapult');
     const localIds = localMappings.map(m => m.providerAthleteId);
 
-    const liveMissingLocally = liveIds.filter(id => !localIds.includes(id));
-    const localAbsentFromLive = localIds.filter(id => !liveIds.includes(id));
-    const duplicatesInLive = liveIds.filter((id, index) => liveIds.indexOf(id) !== index);
+    const liveMissingLocally = liveIds.filter((id: string) => !localIds.includes(id));
+    const localAbsentFromLive = localIds.filter((id: string) => !liveIds.includes(id));
+    const duplicatesInLive = liveIds.filter((id: string, index: number) => liveIds.indexOf(id) !== index);
 
     setComparisonResult({
       liveCount: liveIds.length,

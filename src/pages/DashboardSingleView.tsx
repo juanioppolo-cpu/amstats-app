@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router';
 import { ChevronRight, ArrowLeft } from 'lucide-react';
 import { dashboardService } from '@/services/dashboardService';
 import type { AMStatsDashboard } from '@/services/dashboardService';
