@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { parseRuntimeConfig } from './runtime';
 
 describe('parseRuntimeConfig', () => {
-  it('rejects missing production Supabase configuration', () => {
-    expect(() => parseRuntimeConfig('production', {})).toThrow(
-      'Production requires VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY',
-    );
+  it('falls back to demo mode when Supabase configuration is missing in production', () => {
+    expect(parseRuntimeConfig('production', {})).toEqual({
+      mode: 'demo',
+      supabase: null,
+    });
   });
 
   it('accepts only explicit demo mode without Supabase', () => {
