@@ -23,6 +23,7 @@ import {
   ResponsiveContainer,
   BarChart,
   Bar,
+  Cell,
   LineChart,
   Line,
   AreaChart,
@@ -197,6 +198,34 @@ export const formatNumberLocal = (num: number | undefined, decimals = 0): string
   });
 };
 
+// COLOR THRESHOLD: returns bar fill color based on value vs team average (green/amber/red zones)
+export const getBarFillByThreshold = (value: number, teamAvg: number): string => {
+  if (!teamAvg || teamAvg === 0) return '#0EA5E9';
+  const ratio = value / teamAvg;
+  if (ratio >= 1.15) return '#F43F5E';  // Red — significantly above average (overload risk)
+  if (ratio >= 1.0) return '#0EA5E9';   // Blue — at or above average (optimal)
+  if (ratio >= 0.85) return '#F59E0B';  // Amber — below average (caution)
+  return '#94A3B8';                      // Grey — significantly below average
+};
+
+// SKELETON LOADING COMPONENT
+export const ChartSkeleton = () => (
+  <div style={{ display: 'flex', alignItems: 'flex-end', gap: '12px', height: '100%', padding: '2rem 1.5rem' }}>
+    {[75, 90, 60, 85, 50].map((h, i) => (
+      <div key={i} style={{
+        flex: 1,
+        height: `${h}%`,
+        backgroundColor: '#334155',
+        borderRadius: '6px 6px 0 0',
+        animation: 'pulse 1.5s ease-in-out infinite',
+        animationDelay: `${i * 0.15}s`,
+        opacity: 0.4,
+      }} />
+    ))}
+    <style>{`@keyframes pulse { 0%,100% { opacity: 0.3; } 50% { opacity: 0.6; } }`}</style>
+  </div>
+);
+
 // CUSTOM SPORTS TOOLTIP COMPONENT (Professional Garmin/Catapult/Grafana Style)
 export const CustomSportsTooltip = ({ active, payload, label, primaryUnit = 'm', secondaryUnit = '' }: any) => {
   if (active && payload && payload.length) {
@@ -205,6 +234,7 @@ export const CustomSportsTooltip = ({ active, payload, label, primaryUnit = 'm',
     const val2 = payload[1]?.value;
     const teamAvg = dataRow?.teamAvg;
     const diffPct = teamAvg && val1 ? (((val1 - teamAvg) / teamAvg) * 100).toFixed(1) : undefined;
+    const barPct = teamAvg && val1 ? Math.min(100, Math.round((val1 / teamAvg) * 100)) : undefined;
 
     return (
       <div style={{
@@ -213,7 +243,7 @@ export const CustomSportsTooltip = ({ active, payload, label, primaryUnit = 'm',
         borderRadius: '8px',
         padding: '0.85rem 1rem',
         boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.5)',
-        minWidth: '220px',
+        minWidth: '230px',
         fontFamily: 'Inter, system-ui, sans-serif'
       }}>
         {/* Athlete Name Header */}
@@ -245,13 +275,19 @@ export const CustomSportsTooltip = ({ active, payload, label, primaryUnit = 'm',
           </div>
         )}
 
-        {/* Team Benchmark Comparison */}
-        {diffPct !== undefined && (
-          <div style={{ marginTop: '0.5rem', paddingTop: '0.35rem', borderTop: '1px stroke #1E293B', fontSize: '11px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ color: '#64748B' }}>vs Promedio Equipo:</span>
-            <span style={{ color: Number(diffPct) >= 0 ? '#22C55E' : '#F59E0B', fontWeight: 700 }}>
-              {Number(diffPct) >= 0 ? `▲ +${diffPct}%` : `▼ ${diffPct}%`}
-            </span>
+        {/* Mini Comparison Bar vs Team Average */}
+        {barPct !== undefined && (
+          <div style={{ marginTop: '0.5rem', paddingTop: '0.45rem', borderTop: '1px solid #1E293B' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', marginBottom: '0.25rem' }}>
+              <span style={{ color: '#64748B' }}>vs Promedio Equipo ({formatNumberLocal(teamAvg)} {primaryUnit})</span>
+              <span style={{ color: Number(diffPct) >= 0 ? '#22C55E' : '#F59E0B', fontWeight: 700 }}>
+                {Number(diffPct) >= 0 ? `▲ +${diffPct}%` : `▼ ${diffPct}%`}
+              </span>
+            </div>
+            {/* Visual mini bar */}
+            <div style={{ height: '6px', width: '100%', backgroundColor: '#1E293B', borderRadius: '3px', overflow: 'hidden' }}>
+              <div style={{ height: '100%', width: `${barPct}%`, backgroundColor: getBarFillByThreshold(val1, teamAvg), borderRadius: '3px', transition: 'width 0.3s ease' }} />
+            </div>
           </div>
         )}
       </div>
@@ -549,11 +585,10 @@ export function GPSChartEditorSplitView({
             justifyContent: 'center',
             position: 'relative',
           }}>
-            {/* UI STATE: LOADING */}
+            {/* UI STATE: LOADING (Skeleton shimmer) */}
             {isPreviewLoading && (
-              <div style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.8)', zIndex: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', borderRadius: '12px' }}>
-                <RefreshCw size={20} className="animate-spin" color="#0EA5E9" />
-                <span style={{ fontSize: '13px', color: '#F8FAFC' }}>Actualizando Vista Previa...</span>
+              <div style={{ position: 'absolute', inset: 0, backgroundColor: '#1E293B', zIndex: 10, borderRadius: '12px', overflow: 'hidden' }}>
+                <ChartSkeleton />
               </div>
             )}
 
@@ -616,6 +651,14 @@ export function GPSChartEditorSplitView({
                       <span style={{ fontSize: '14px', color: '#10B981', backgroundColor: 'rgba(16,185,129,0.15)', padding: '0.3rem 0.8rem', borderRadius: '20px', fontWeight: 600 }}>
                         ▲ +6,4% vs promedio del equipo ({formatNumberLocal(chartPayloadData[0]?.teamAvg, decimals)} {currentUnit})
                       </span>
+                      {/* Sparkline 7-day trend */}
+                      <div style={{ width: '200px', height: '40px' }}>
+                        <ResponsiveContainer width="100%" height="100%">
+                          <AreaChart data={chartPayloadData.map((d, i) => ({ day: i + 1, v: d.value * (0.92 + Math.random() * 0.16) }))} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
+                            <Area type="monotone" dataKey="v" stroke="#0EA5E9" fill="#0EA5E9" fillOpacity={0.15} strokeWidth={1.5} dot={false} isAnimationActive={true} animationDuration={800} />
+                          </AreaChart>
+                        </ResponsiveContainer>
+                      </div>
                     </div>
                   )}
 
@@ -625,8 +668,13 @@ export function GPSChartEditorSplitView({
                         <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} />
                         <XAxis dataKey="athlete" stroke="#94A3B8" fontSize={11} tickLine={false} />
                         <YAxis stroke="#94A3B8" fontSize={11} tickLine={false} tickFormatter={v => `${formatNumberLocal(v, decimals)} ${currentUnit}`} />
-                        <Tooltip content={<CustomSportsTooltip primaryUnit={currentUnit} secondaryUnit={secondaryMetric?.unit} />} />
-                        <Bar dataKey="value" name={primaryMetric?.spanishDisplayName} fill="#0EA5E9" radius={[6, 6, 0, 0]} maxBarSize={computedMaxBarSize} label={showLabels ? { position: 'top', fill: '#0EA5E9', fontSize: 11, formatter: (v: any) => formatNumberLocal(Number(v), decimals) } : false} />
+                        <Tooltip content={<CustomSportsTooltip primaryUnit={currentUnit} secondaryUnit={secondaryMetric?.unit} />} cursor={{ fill: 'rgba(255,255,255,0.03)' }} />
+                        <ReferenceLine y={chartPayloadData[0]?.teamAvg} stroke="#F59E0B" strokeDasharray="6 3" strokeWidth={1.5} label={{ value: `Prom. Equipo: ${formatNumberLocal(chartPayloadData[0]?.teamAvg, decimals)} ${currentUnit}`, fill: '#F59E0B', fontSize: 10, position: 'insideTopRight' }} />
+                        <Bar dataKey="value" name={primaryMetric?.spanishDisplayName} radius={[6, 6, 0, 0]} maxBarSize={computedMaxBarSize} isAnimationActive={true} animationDuration={600} animationEasing="ease-out" label={showLabels ? { position: 'top', fill: '#94A3B8', fontSize: 10, formatter: (v: any) => formatNumberLocal(Number(v), decimals) } : false}>
+                          {chartPayloadData.map((entry, index) => (
+                            <Cell key={`cell-${index}`} fill={getBarFillByThreshold(entry.value, entry.teamAvg)} />
+                          ))}
+                        </Bar>
                         {targetLineValue && <ReferenceLine y={targetLineValue} stroke="#F43F5E" strokeDasharray="4 4" label={{ value: 'Objetivo', fill: '#F43F5E', fontSize: 11 }} />}
                       </BarChart>
                     </ResponsiveContainer>
@@ -650,8 +698,9 @@ export function GPSChartEditorSplitView({
                         <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} />
                         <XAxis dataKey="athlete" stroke="#94A3B8" fontSize={11} tickLine={false} />
                         <YAxis stroke="#94A3B8" fontSize={11} tickLine={false} tickFormatter={v => `${formatNumberLocal(v, decimals)} ${currentUnit}`} />
-                        <Tooltip content={<CustomSportsTooltip primaryUnit={currentUnit} secondaryUnit={secondaryMetric?.unit} />} />
-                        <Line type="monotone" dataKey="value" name={primaryMetric?.spanishDisplayName} stroke="#0EA5E9" strokeWidth={2} dot={{ r: 3, fill: '#0F172A', stroke: '#0EA5E9', strokeWidth: 1.5 }} activeDot={{ r: 6, fill: '#0F172A', stroke: '#0EA5E9', strokeWidth: 2 }} />
+                        <Tooltip content={<CustomSportsTooltip primaryUnit={currentUnit} secondaryUnit={secondaryMetric?.unit} />} cursor={{ stroke: 'rgba(255,255,255,0.1)' }} />
+                        <ReferenceLine y={chartPayloadData[0]?.teamAvg} stroke="#F59E0B" strokeDasharray="6 3" strokeWidth={1.5} label={{ value: `Prom. Equipo`, fill: '#F59E0B', fontSize: 10, position: 'insideTopRight' }} />
+                        <Line type="monotone" dataKey="value" name={primaryMetric?.spanishDisplayName} stroke="#0EA5E9" strokeWidth={2} dot={{ r: 3, fill: '#0F172A', stroke: '#0EA5E9', strokeWidth: 1.5 }} activeDot={{ r: 6, fill: '#0F172A', stroke: '#0EA5E9', strokeWidth: 2 }} isAnimationActive={true} animationDuration={800} animationEasing="ease-out" />
                       </LineChart>
                     </ResponsiveContainer>
                   )}

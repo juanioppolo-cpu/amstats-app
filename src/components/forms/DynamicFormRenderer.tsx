@@ -142,7 +142,7 @@ export function DynamicFormRenderer() {
 
   // Synchronize specialized states into formValues
   useEffect(() => {
-    if (templateId !== 'strength-template-id') return;
+    if (templateId !== 'strength-template-id' && templateId !== 'fuerza-template-id' && templateId !== 'campo-template-id') return;
 
     const values: Record<string, any> = {
       testCategory,
@@ -364,7 +364,7 @@ export function DynamicFormRenderer() {
         localStorage.setItem('mock_wellness_submissions', JSON.stringify(wellness));
       }
 
-      if (r.template_id === 'strength-template-id') {
+      if (r.template_id === 'strength-template-id' || r.template_id === 'fuerza-template-id' || r.template_id === 'campo-template-id') {
         // 1. Gym / Strength Sync
         if (r.values.testCategory === 'Fuerza') {
           const storedStr = localStorage.getItem('mock_strength_submissions');
@@ -406,7 +406,7 @@ export function DynamicFormRenderer() {
         }
       }
 
-      if (r.template_id === 'nutrition-template-id') {
+      if (r.template_id === 'nutrition-template-id' || r.template_id === 'antropometria-template-id') {
         const storedNut = localStorage.getItem('mock_nutrition_submissions');
         const nutrition = storedNut ? JSON.parse(storedNut) : [];
         nutrition.unshift({
@@ -425,7 +425,7 @@ export function DynamicFormRenderer() {
         localStorage.setItem('mock_nutrition_submissions', JSON.stringify(nutrition));
       }
 
-      if (r.template_id === 'medical-template-id') {
+      if (r.template_id === 'medical-template-id' || r.template_id === 'medico-template-id') {
         const storedMed = localStorage.getItem('mock_medical_submissions');
         const medical = storedMed ? JSON.parse(storedMed) : [];
         medical.unshift({
@@ -685,7 +685,7 @@ export function DynamicFormRenderer() {
           </div>
 
           {/* Symmetrical Body Map Selection for Medical Reports */}
-          {templateId === 'medical-template-id' && (
+          {(templateId === 'medical-template-id' || templateId === 'medico-template-id') && (
             <div style={{
               display: 'flex',
               flexDirection: 'column',
@@ -820,7 +820,7 @@ export function DynamicFormRenderer() {
           )}
 
           {/* Dynamic Fields or Specialized Gym & Field Form */}
-          {templateId === 'strength-template-id' ? (
+          {(templateId === 'strength-template-id' || templateId === 'fuerza-template-id' || templateId === 'campo-template-id') ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: '1.5rem' }}>
               
               {/* Category tabs */}

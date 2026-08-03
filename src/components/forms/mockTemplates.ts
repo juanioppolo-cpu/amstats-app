@@ -44,6 +44,29 @@ export const DEFAULT_MOCK_TEMPLATES: FormTemplate[] = [
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString()
   },
+  // === FUERZA: matches route /forms/fuerza-template-id ===
+  {
+    id: 'fuerza-template-id',
+    organization_id: '11111111-1111-1111-1111-111111111111',
+    name: 'Testing de Fuerza & Salto',
+    description: 'Evaluación periódica de 1RM y altura de salto vertical.',
+    sport: 'rugby',
+    fields: [
+      { id: 'jumpHeight', label: 'Salto Vertical (cm)', type: 'number', required: true },
+      { id: 'benchPress1RM', label: '1RM Bench Press (kg)', type: 'number', required: true },
+      { id: 'squat1RM', label: '1RM Sentadilla (kg)', type: 'number', required: true },
+      { id: 'notes', label: 'Observaciones de fuerza', type: 'text', required: false }
+    ],
+    permissions: {
+      view_roles: ['owner', 'coach', 'medical', 'player'],
+      write_roles: ['owner', 'coach', 'player']
+    },
+    version: 1,
+    is_active: true,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString()
+  },
+  // Keep legacy alias for existing saved responses
   {
     id: 'strength-template-id',
     organization_id: '11111111-1111-1111-1111-111111111111',
@@ -65,8 +88,9 @@ export const DEFAULT_MOCK_TEMPLATES: FormTemplate[] = [
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString()
   },
+  // === MEDICO: matches route /forms/medico-template-id ===
   {
-    id: 'medical-template-id',
+    id: 'medico-template-id',
     organization_id: '11111111-1111-1111-1111-111111111111',
     name: 'Parte Médico / Lesión',
     description: 'Registro clínico de lesiones: diagnóstico OSICS, mecanismo, zona anatómica y recurrencia.',
@@ -118,11 +142,67 @@ export const DEFAULT_MOCK_TEMPLATES: FormTemplate[] = [
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString()
   },
+  // Keep legacy alias for existing saved responses
+  {
+    id: 'medical-template-id',
+    organization_id: '11111111-1111-1111-1111-111111111111',
+    name: 'Parte Médico / Lesión',
+    description: 'Registro clínico de lesiones: diagnóstico OSICS, mecanismo, zona anatómica y recurrencia.',
+    sport: 'rugby',
+    fields: [
+      { id: 'injuryDate', label: 'Fecha de Lesión', type: 'date', required: true },
+      { id: 'injuryType', label: 'Tipo de Lesión', type: 'select', required: true, options: ['Contusiva', 'Muscular', 'Tendinosa', 'Articular', 'Ligamentaria'] },
+      { id: 'mechanism', label: 'Mecanismo', type: 'select', required: true, options: ['Contacto', 'No Contacto'] },
+      { id: 'zone', label: 'Zona', type: 'select', required: true, options: ['Anterior', 'Posterior', 'Interno', 'Externo'] },
+      { id: 'hemisphere', label: 'Hemisferio', type: 'select', required: true, options: ['Derecho', 'Izquierdo', 'Bilateral'] },
+      { id: 'diagnosis', label: 'Diagnóstico (OSICS)', type: 'select', required: true, options: [
+        'Desgarro muscular isquiotibial', 'Desgarro muscular cuádriceps', 'Contractura muscular',
+        'Esguince de tobillo grado I', 'Esguince de rodilla (LCA)', 'Otro'
+      ]},
+      { id: 'recurrence', label: 'Recurrencia', type: 'select', required: true, options: ['Sí', 'No'] },
+      { id: 'moment', label: 'Momento', type: 'select', required: true, options: ['Pre-Temporada', 'Competencia', 'Post-Temporada'] },
+      { id: 'notes', label: 'Observaciones Clínicas', type: 'text', required: false }
+    ],
+    permissions: {
+      view_roles: ['owner', 'coach', 'medical'],
+      write_roles: ['owner', 'medical']
+    },
+    version: 1,
+    is_active: true,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString()
+  },
+  // === ANTROPOMETRIA: matches route /forms/antropometria-template-id ===
+  {
+    id: 'antropometria-template-id',
+    organization_id: '11111111-1111-1111-1111-111111111111',
+    name: 'Antropometría (ISAK)',
+    description: 'Evaluación antropométrica fraccionada de composición corporal (5 componentes, somatotipo y gasto energético).',
+    sport: 'rugby',
+    fields: [
+      { id: 'weight', label: 'Peso Corporal (kg)', type: 'number', required: true },
+      { id: 'height', label: 'Talla (cm)', type: 'number', required: true },
+      { id: 'fatPct', label: '% Grasa Corporal', type: 'number', required: true },
+      { id: 'musclePct', label: '% Masa Muscular', type: 'number', required: true },
+      { id: 'sumOfFolds', label: 'Sumatoria 6 Pliegues (mm)', type: 'number', required: false },
+      { id: 'waistCirc', label: 'Perímetro Cintura (cm)', type: 'number', required: false },
+      { id: 'notes', label: 'Observaciones Nutrición', type: 'text', required: false }
+    ],
+    permissions: {
+      view_roles: ['owner', 'coach', 'nutritionist', 'player'],
+      write_roles: ['owner', 'nutritionist', 'player']
+    },
+    version: 1,
+    is_active: true,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString()
+  },
+  // Keep legacy alias
   {
     id: 'nutrition-template-id',
     organization_id: '11111111-1111-1111-1111-111111111111',
     name: 'Antropometría',
-    description: 'Evaluación antropométrica fraccionada de composición corporal (5 componentes, somatotipo y gasto energético).',
+    description: 'Evaluación antropométrica fraccionada de composición corporal.',
     sport: 'rugby',
     fields: [
       { id: 'waterIntake', label: 'Consumo de Agua (Litros)', type: 'number', required: true },
@@ -133,6 +213,55 @@ export const DEFAULT_MOCK_TEMPLATES: FormTemplate[] = [
     permissions: {
       view_roles: ['owner', 'coach', 'nutritionist', 'player'],
       write_roles: ['owner', 'nutritionist', 'player']
+    },
+    version: 1,
+    is_active: true,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString()
+  },
+  // === CAMPO: matches route /forms/campo-template-id ===
+  {
+    id: 'campo-template-id',
+    organization_id: '11111111-1111-1111-1111-111111111111',
+    name: 'Cargas Físicas & GPS',
+    description: 'Registro manual de métricas de campo: RPE, distancia, sprints y velocidad máxima.',
+    sport: 'rugby',
+    fields: [
+      { id: 'sessionType', label: 'Tipo de Sesión', type: 'select', required: true, options: ['Entrenamiento', 'Partido', 'Físico', 'Regenerativo'] },
+      { id: 'rpe', label: 'RPE (1-10)', type: 'likert', required: true },
+      { id: 'duration', label: 'Duración (min)', type: 'number', required: true },
+      { id: 'totalDistance', label: 'Distancia Total (m)', type: 'number', required: false },
+      { id: 'hsrDistance', label: 'HSR > 19.8 km/h (m)', type: 'number', required: false },
+      { id: 'sprintDistance', label: 'Sprint > 25 km/h (m)', type: 'number', required: false },
+      { id: 'maxSpeed', label: 'Velocidad Máxima (km/h)', type: 'number', required: false },
+      { id: 'notes', label: 'Notas', type: 'text', required: false }
+    ],
+    permissions: {
+      view_roles: ['owner', 'coach', 'medical', 'player'],
+      write_roles: ['owner', 'coach']
+    },
+    version: 1,
+    is_active: true,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString()
+  },
+  // === ASISTENCIA: matches route /forms/asistencia-template-id ===
+  {
+    id: 'asistencia-template-id',
+    organization_id: '11111111-1111-1111-1111-111111111111',
+    name: 'Asistencia al Entrenamiento',
+    description: 'Control de presencia, puntualidad y motivo de ausencia del plantel.',
+    sport: 'rugby',
+    fields: [
+      { id: 'status', label: 'Estado', type: 'select', required: true, options: ['Presente', 'Ausente Justificado', 'Ausente Injustificado', 'Llegada Tarde'] },
+      { id: 'sessionType', label: 'Tipo de Sesión', type: 'select', required: true, options: ['Entrenamiento Rugby', 'Entrenamiento Hockey', 'Gimnasio', 'Físico', 'Recuperación'] },
+      { id: 'arrivalTime', label: 'Hora de Llegada', type: 'text', required: false },
+      { id: 'reason', label: 'Motivo de Ausencia', type: 'text', required: false },
+      { id: 'notes', label: 'Notas', type: 'text', required: false }
+    ],
+    permissions: {
+      view_roles: ['owner', 'coach'],
+      write_roles: ['owner', 'coach']
     },
     version: 1,
     is_active: true,

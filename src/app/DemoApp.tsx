@@ -106,9 +106,15 @@ export default function DemoApp() {
               />
 
               <Route path="forms/field" element={<PhysicalFieldForm />} />
+              <Route path="forms/campo-template-id" element={<PhysicalFieldForm />} />
               <Route path="forms/attendance" element={<AttendanceForm />} />
+              <Route path="forms/asistencia-template-id" element={<AttendanceForm />} />
               <Route
                 path="forms/nutrition-template-id"
+                element={<AnthropometryForm />}
+              />
+              <Route
+                path="forms/antropometria-template-id"
                 element={<AnthropometryForm />}
               />
               <Route

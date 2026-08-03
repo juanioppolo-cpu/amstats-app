@@ -67,14 +67,6 @@ const DATA_ENTRY_CARDS: DataEntryCardDef[] = [
     route: '/forms/fuerza-template-id',
   },
   {
-    id: 'campo',
-    name: 'Cargas Físicas & GPS',
-    category: 'RENDIMIENTO CAMPO',
-    icon: TrendingUp,
-    color: '#F43F5E',
-    route: '/forms/campo-template-id',
-  },
-  {
     id: 'asistencia',
     name: 'Asistencia al Entrenamiento',
     category: 'GESTIÓN DE PLANTEL',
