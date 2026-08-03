@@ -21,6 +21,10 @@ export function parseRuntimeConfig(
     };
   }
 
+  if (mode === 'production') {
+    throw new Error('Production requires VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY');
+  }
+
   return { mode: 'demo', supabase: null };
 }
 
